@@ -38,6 +38,7 @@ h1{font-size:20px;margin:0}
 .z{border-radius:12px;padding:10px 12px;border:2px solid var(--line)}.z.b{border-color:var(--up)}.z.s{border-color:var(--dn)}.z.pref{box-shadow:0 0 0 3px var(--gold)}
 .z h3{margin:0;font-size:17px}.z .px{font-size:26px;font-weight:700;line-height:1.2}.z.b .px{color:var(--up)}.z.s .px{color:var(--dn)}
 .z dl{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;margin:6px 0;font-size:15px}.z dt{color:var(--mute)}.z dd{margin:0;font-weight:600}
+#zones .bt{font-size:16px;margin-top:2px}
 #piv{font-size:14px;color:var(--mute);margin-top:8px}
 #call .note{font-size:13px;opacity:.7;margin-top:6px}
 main{padding:0 12px 40px}
@@ -86,7 +87,7 @@ footer a{color:var(--blue)}
 
 <div class="card">
 <h2>แผนราคาล่วงหน้า (วันนี้)</h2>
-<p class="mute">ระดับราคาที่ควรรอเข้าซื้อหรือขาย คำนวณจาก Pivot ของวันก่อน แนวรับแนวต้านบนกราฟ และความผันผวน (ATR) กรอบสีทองคือฝั่งที่ตรงกับแนวโน้มรายวัน</p>
+<p class="mute">ระดับราคาที่ควรรอเข้าซื้อหรือขาย คำนวณจาก Pivot ของวันก่อน แนวรับแนวต้านบนกราฟ และความผันผวน (ATR) กรอบสีทองคือฝั่งที่ตรงกับแนวโน้มรายวัน ราคาบาทเทียบจากราคาประกาศสมาคมฯ ล่าสุด (ฝั่งซื้อใช้ราคาขายออก ฝั่งขายใช้ราคารับซื้อ) ปัดทีละ 50 บาท</p>
 <div id="zones"><p class="mute">กำลังคำนวณ…</p></div>
 <div id="piv"></div>
 </div>
@@ -260,8 +261,10 @@ function zones(A){
   const bSL=Math.min(near([S2,S1,A.lv.sup],v=>v<buy-at*.3)??buy-1.5*at,buy-at), bTP=near([P,R1,A.lv.res,R2],v=>v>=buy+1.5*(buy-bSL))??buy+2*(buy-bSL);
   const sSL=Math.max(near([R2,R1,A.lv.res],v=>v>sell+at*.3)??sell+1.5*at,sell+at), sTP=near([P,S1,A.lv.sup,S2],v=>v<=sell-1.5*(sSL-sell))??sell-2*(sSL-sell);
   const pref=dTrend==='up'?'b':dTrend==='down'?'s':'';
-  const box=(c,t,px,sl,tp,how)=>`<div class="z ${c}${pref===c?' pref':''}"><h3>${t}</h3><div class="px">${fmt(px)}</div><dl><dt>ห่างราคาปัจจุบัน</dt><dd>${fmt(Math.abs(px-p))} ดอลลาร์</dd><dt>ตัดขาดทุน</dt><dd>${fmt(sl)}</dd><dt>เป้ากำไร</dt><dd>${fmt(tp)}</dd><dt>กำไร:ความเสี่ยง</dt><dd>1 : ${fmt(Math.abs(tp-px)/Math.abs(px-sl),1)}</dd></dl><div class="mute">${how}</div><div class="row"><button data-al="${c}" data-v="${px.toFixed(2)}">เตือนเมื่อถึงราคานี้</button></div></div>`;
-  const k=[buy,sell,bSL,sSL,bTP,sTP,pref].map(v=>typeof v==='number'?v.toFixed(1):v).join();
+  const anc=c=>th?(c==='b'?th.barSell:th.barBuy):thbG?thbG*15.244*.965:null;
+  const B=(c,x)=>{const a=anc(c);return a&&spot?'฿'+fmt(Math.round(a*x/spot/50)*50,0):''};
+  const box=(c,t,px,sl,tp,how)=>`<div class="z ${c}${pref===c?' pref':''}"><h3>${t}</h3><div class="px">${fmt(px)}</div>${B(c,px)?`<div class="bt">ทองแท่งไทยประมาณ <b>${B(c,px)}</b></div>`:''}<dl><dt>ห่างราคาปัจจุบัน</dt><dd>${fmt(Math.abs(px-p))} ดอลลาร์${anc(c)&&spot?` (~฿${fmt(Math.round(anc(c)*Math.abs(px-p)/spot/50)*50,0)})`:''}</dd><dt>ตัดขาดทุน</dt><dd>${fmt(sl)} ${B(c,sl)?'· '+B(c,sl):''}</dd><dt>เป้ากำไร</dt><dd>${fmt(tp)} ${B(c,tp)?'· '+B(c,tp):''}</dd><dt>กำไร:ความเสี่ยง</dt><dd>1 : ${fmt(Math.abs(tp-px)/Math.abs(px-sl),1)}</dd></dl><div class="mute">${how}</div><div class="row"><button data-al="${c}" data-v="${px.toFixed(2)}">เตือนเมื่อถึงราคานี้</button></div></div>`;
+  const k=[buy,sell,bSL,sSL,bTP,sTP,pref,th?.barSell,thbG&&Math.round(thbG),spot&&Math.round(spot/2)].map(v=>typeof v==='number'?v.toFixed(1):v).join();
   if(k===zKey)return;zKey=k;
   $('zones').innerHTML=box('b','รอซื้อที่',buy,bSL,bTP,'ตั้งซื้อเมื่อราคาย่อลงมาถึง ถ้าหลุดจุดตัดขาดทุนให้ออก')+box('s','รอขายที่',sell,sSL,sTP,'ตั้งขายเมื่อราคาขึ้นไปถึง ถ้าทะลุจุดตัดขาดทุนให้ออก');
   $('piv').textContent=P?`Pivot วันก่อน (${String(pd.d).slice(0,10)}): R2 ${fmt(R2)} · R1 ${fmt(R1)} · P ${fmt(P)} · S1 ${fmt(S1)} · S2 ${fmt(S2)} · ATR ${tfName[tf]} ${fmt(at)}`:'ยังไม่มีข้อมูลวันก่อน ใช้แนวรับแนวต้านบนกราฟแทน';
