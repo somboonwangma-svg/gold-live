@@ -1,0 +1,23 @@
+name: Thai gold price
+on:
+  schedule:
+    - cron: "*/5 1-12 * * *"   # every 5 min, 08:00-19:59 Bangkok time
+  workflow_dispatch:
+  push:
+    paths: ["scripts/fetch_th.py", ".github/workflows/thai-gold.yml"]
+permissions:
+  contents: write
+concurrency: thai-gold
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/fetch_th.py
+      - name: Commit if changed
+        run: |
+          git config user.name "gold-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data
+          git diff --cached --quiet || (git commit -m "Update Thai gold price" && git pull --rebase && git push)
