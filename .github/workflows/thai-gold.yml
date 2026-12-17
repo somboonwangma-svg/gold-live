@@ -2,9 +2,10 @@ name: Thai gold price
 on:
   schedule:
     - cron: "*/5 1-12 * * *"   # every 5 min, 08:00-19:59 Bangkok time
+    - cron: "7 13-23,0 * * *"  # hourly at night (news calendar)
   workflow_dispatch:
   push:
-    paths: ["scripts/fetch_th.py", ".github/workflows/thai-gold.yml"]
+    paths: ["scripts/*.py", ".github/workflows/thai-gold.yml"]
 permissions:
   contents: write
 concurrency: thai-gold
@@ -14,7 +15,8 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
-      - run: python3 scripts/fetch_th.py
+      - run: python3 scripts/fetch_th.py || echo 'thai price fetch failed'
+      - run: python3 scripts/fetch_events.py
       - name: Commit if changed
         run: |
           git config user.name "gold-bot"
