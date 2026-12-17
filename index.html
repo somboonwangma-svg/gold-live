@@ -39,6 +39,11 @@ h1{font-size:20px;margin:0}
 .z h3{margin:0;font-size:17px}.z .px{font-size:26px;font-weight:700;line-height:1.2}.z.b .px{color:var(--up)}.z.s .px{color:var(--dn)}
 .z dl{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;margin:6px 0;font-size:15px}.z dt{color:var(--mute)}.z dd{margin:0;font-weight:600}
 #zones .bt{font-size:16px;margin-top:2px}
+#news{list-style:none;margin:0;padding:0}#news li{display:grid;grid-template-columns:5.5em minmax(0,1fr);gap:2px 10px;padding:8px 0;border-top:1px solid var(--line)}
+#news li.past{opacity:.5}#news li.today{background:light-dark(#fff6dc,#2a2312)}#news .tm{font-weight:600;font-size:15px}#news .hi{color:var(--dn);font-weight:700}#news small{color:var(--mute);font-size:13px;grid-column:2}
+#calc .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:8px 12px}#calc label{display:flex;flex-direction:column;font-size:14px;color:var(--mute)}#calc input,#calc select{width:100%;font:inherit;font-size:16px;min-height:44px;padding:6px 10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+#cres{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:8px 14px;margin-top:12px}#cres div{display:flex;flex-direction:column}#cres small{font-size:13px;color:var(--mute)}#cres b{font-size:20px}
+#pl.u{color:var(--up)}#pl.d{color:var(--dn)}
 #piv{font-size:14px;color:var(--mute);margin-top:8px}
 #call .note{font-size:13px;opacity:.7;margin-top:6px}
 main{padding:0 12px 40px}
@@ -93,6 +98,25 @@ footer a{color:var(--blue)}
 </div>
 
 <div class="card">
+<h2>ข่าวเศรษฐกิจสหรัฐฯ สัปดาห์นี้</h2>
+<p class="mute">ข่าวที่มักทำให้ราคาทองเหวี่ยงแรง แสดงเป็นเวลาไทย สีแดงคือข่าวแรง แอปจะเตือนก่อนข่าวแรงออก 15 นาที</p>
+<ul id="news"><li class="mute">กำลังโหลด…</li></ul>
+</div>
+
+<div class="card" id="calc">
+<h2>คิดกำไรขาดทุน (รวมส่วนต่างร้านทอง)</h2>
+<div class="grid">
+<label>ประเภท<select id="cType"><option value="bar">ทองคำแท่ง</option><option value="orn">ทองรูปพรรณ</option></select></label>
+<label>ราคาที่ซื้อ (บาทละ)<input type="number" id="cBuy" inputmode="decimal"></label>
+<label>น้ำหนัก (บาททองคำ)<input type="number" id="cW" inputmode="decimal" value="1" step="0.25"></label>
+<label>ค่ากำเหน็จรวม (บาท)<input type="number" id="cFee" inputmode="decimal" value="0"></label>
+<label>อยากได้กำไร (บาท)<input type="number" id="cGoal" inputmode="decimal" value="1000"></label>
+</div>
+<div id="cres"></div>
+<p class="mute" id="cnote"></p>
+</div>
+
+<div class="card">
 <h2>แจ้งเตือน</h2>
 <p class="mute">แจ้งเตือนเมื่อราคาแตะระดับที่ตั้งไว้ หรือเมื่อสัญญาณรวมเปลี่ยน ทำงานขณะเปิดแอปไว้ (รวมถึงตอนพับแอปไว้ระยะสั้น)</p>
 <div class="row"><label for="above">ราคาขึ้นถึง</label><input type="number" id="above" inputmode="decimal"><label for="below">ราคาลงถึง</label><input type="number" id="below" inputmode="decimal"></div>
@@ -113,6 +137,7 @@ footer a{color:var(--blue)}
 const API='https://xaus.com/api/v1/';
 const TF={'1m':{range:'1d',interval:'1m',f:20,s:50,fmt:'t',iv:60},'5m':{range:'5d',interval:'5m',f:20,s:50,fmt:'t',iv:300},'15m':{range:'1mo',interval:'15m',f:20,s:50,fmt:'t',iv:900},'1h':{range:'3mo',interval:'60m',f:20,s:50,fmt:'t',iv:3600},'1d':{range:'2y',interval:'1d',f:20,s:50,fmt:'d',iv:86400},'1wk':{range:'10y',interval:'1wk',f:20,s:50,fmt:'d',iv:604800}};
 const $=i=>document.getElementById(i);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=(n,d=2)=>n==null||!isFinite(n)?'–':Number(n).toLocaleString('th-TH',{minimumFractionDigits:d,maximumFractionDigits:d});
 const ls={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 let tf=ls.get('tf')||'1m',bars=[],spot=null,prevSpot=null,thbG=null,lastVerdict=null,dTrend=null,alerts=ls.get('alerts')||{};
@@ -173,6 +198,7 @@ function render(){
   if(D){const nm={buy:'ซื้อ',sell:'ขาย',wait:'รอ'}[D.act];$('act').textContent=nm;$('act').className=D.act;
     $('conf').textContent=`กราฟ ${tfName[tf]} · ${S.v}`+(D.conf?` · ความมั่นใจ ${D.conf}%`:'');
     $('plan').innerHTML=D.plan?[['จุดเข้า',D.p],['ตัดขาดทุน (SL)',D.plan.sl],['เป้าที่ 1',D.plan.tp1],['เป้าที่ 2',D.plan.tp2]].map(([a,b])=>`<div><small>${a}</small><b>${fmt(b)}</b></div>`).join('')+`<div><small>กำไร:ความเสี่ยง</small><b>1 : ${fmt(D.plan.rr,1)}</b></div>`:'';
+    const hn=hotNews();if(hn)D.why.unshift(hn);
     $('why').innerHTML=D.why.map(w=>`<li>${w}</li>`).join('');
     const k=tf+':'+D.act;if(lastVerdict&&lastVerdict!==k&&lastVerdict.split(':')[0]===tf)notify(`สัญญาณ${nm}`,`${tfName[tf]} ที่ราคา ${fmt(D.p)}`+(D.plan?` · SL ${fmt(D.plan.sl)} · TP ${fmt(D.plan.tp1)}`:''));lastVerdict=k}
   $('sig').innerHTML=S.out.map(o=>`<div class="${o.c}"><small>${o.t}</small><b>${o.v}</b><small>${o.d}</small></div>`).join('');
@@ -236,7 +262,7 @@ async function loadSpot(){
 async function loadDaily(){try{const d=await j('chart?symbol=xau&range=1y&interval=1d');const c=(d.points||[]).map(p=>+p.c).filter(isFinite);if(c.length<60)return;const f=ema(c,20),s=ema(c,50),n=c.length-1;dTrend=c[n]>f[n]&&f[n]>s[n]?'up':c[n]<f[n]&&f[n]<s[n]?'down':'side';render()}catch(e){}}
 let th=null;
 async function loadTh(){try{const r=await fetch('https://raw.githubusercontent.com/somboonwangma-svg/gold-live/main/data/gold-th.json?'+Date.now(),{cache:'no-store'});if(!r.ok)return;const d=await r.json();
-  if(d&&isFinite(d.barSell)&&isFinite(d.barBuy)){const ch=th&&(th.barSell!==d.barSell);if(ch)notify('สมาคมฯ ปรับราคา',`ทองแท่งขายออก ฿${fmt(d.barSell,0)} (${d.barSell>th.barSell?'+':''}${fmt(d.barSell-th.barSell,0)})`);th=d;updFigs()}}catch(e){}}
+  if(d&&isFinite(d.barSell)&&isFinite(d.barBuy)){const ch=th&&(th.barSell!==d.barSell);if(ch)notify('สมาคมฯ ปรับราคา',`ทองแท่งขายออก ฿${fmt(d.barSell,0)} (${d.barSell>th.barSell?'+':''}${fmt(d.barSell-th.barSell,0)})`);th=d;updFigs();calc()}}catch(e){}}
 let dayRef=null;
 async function loadRef(){try{const d=await j('history?days=30');const pts=d.points||[];if(pts.length>1)dayRef=+pts[pts.length-2].c;window._hist=d}catch(e){}}
 async function loadThb(){try{const d=await j('spot?currency=THB&unit=gram');const v=+(d.xau?.price);if(isFinite(v))thbG=v}catch(e){}}
@@ -297,6 +323,36 @@ const ro=new ResizeObserver(()=>render());ro.observe($('chart'));
 
 setTf(TF[tf]?tf:'1m');loadDaily();loadRef().then(updFigs);loadThb();loadTh();loadSpot();
 setInterval(()=>{if(!document.hidden)loadTh()},60000);
+const TN=[[/Federal Funds Rate|FOMC Statement/i,'ประกาศอัตราดอกเบี้ย Fed'],[/FOMC Press|Fed Chair|Powell/i,'ประธาน Fed แถลง'],[/FOMC.*Minutes/i,'รายงานการประชุม Fed'],[/Core CPI/i,'เงินเฟ้อพื้นฐาน (Core CPI)'],[/CPI/i,'เงินเฟ้อ (CPI)'],[/Core PCE/i,'เงินเฟ้อ PCE พื้นฐาน'],[/PCE/i,'เงินเฟ้อ PCE'],[/Core PPI/i,'ดัชนีราคาผู้ผลิตพื้นฐาน'],[/PPI/i,'ดัชนีราคาผู้ผลิต (PPI)'],[/Non-Farm/i,'การจ้างงานนอกภาคเกษตร (Non-Farm)'],[/Unemployment Rate/i,'อัตราการว่างงาน'],[/Unemployment Claims/i,'ผู้ขอสวัสดิการว่างงาน'],[/Average Hourly/i,'ค่าจ้างรายชั่วโมง'],[/Core Retail/i,'ยอดค้าปลีกพื้นฐาน'],[/Retail Sales/i,'ยอดค้าปลีก'],[/GDP/i,'GDP'],[/ISM Manufacturing/i,'ดัชนีภาคการผลิต ISM'],[/ISM Services/i,'ดัชนีภาคบริการ ISM'],[/JOLTS/i,'ตำแหน่งงานว่าง JOLTS'],[/ADP/i,'การจ้างงาน ADP'],[/Consumer Sentiment|UoM/i,'ความเชื่อมั่นผู้บริโภค'],[/Consumer Confidence/i,'ความเชื่อมั่นผู้บริโภค CB'],[/Philly Fed/i,'ดัชนีการผลิต Philly Fed'],[/Empire State/i,'ดัชนีการผลิต Empire State'],[/Durable/i,'ยอดสั่งซื้อสินค้าคงทน'],[/Housing|Home Sales|Building Permits/i,'ข้อมูลภาคอสังหาฯ']];
+const tn=t=>{for(const [r,n] of TN)if(r.test(t))return n;return t};
+let news=[];const warned=new Set(ls.get('warned')||[]);
+async function loadNews(){try{const r=await fetch('https://raw.githubusercontent.com/somboonwangma-svg/gold-live/main/data/events.json?'+Date.now(),{cache:'no-store'});if(!r.ok)throw 0;const d=await r.json();
+  news=(d.events||[]).map(e=>({...e,ts:Date.parse(e.date)})).filter(e=>isFinite(e.ts)).sort((a,b)=>a.ts-b.ts);showNews();render()}catch(e){$('news').innerHTML='<li class="mute">โหลดปฏิทินข่าวไม่สำเร็จ</li>'}}
+function showNews(){
+  const now=Date.now(),td=new Date().toDateString();
+  $('news').innerHTML=news.length?news.map(e=>{const d=new Date(e.ts),c=(e.ts<now-3600e3?'past ':'')+(d.toDateString()===td?'today':'');
+    return `<li class="${c}"><span class="tm">${d.toLocaleDateString('th-TH',{weekday:'short',day:'numeric'})}<br>${d.toLocaleTimeString('th-TH',{hour:'2-digit',minute:'2-digit'})}</span><span><span class="${e.impact==='High'?'hi':''}">${e.impact==='High'?'ข่าวแรง · ':''}${esc(tn(e.title))}</span></span><small>${esc(e.title)}${e.forecast?' · คาด '+esc(e.forecast):''}${e.previous?' · ครั้งก่อน '+esc(e.previous):''}</small></li>`}).join(''):'<li class="mute">สัปดาห์นี้ไม่มีข่าวสำคัญ</li>';
+}
+function hotNews(){const now=Date.now(),e=news.find(e=>e.impact==='High'&&e.ts>now-30*60e3&&e.ts<now+3*3600e3);if(!e)return '';
+  const m=Math.round((e.ts-now)/60e3);return m>0?`ระวัง: ข่าว${tn(e.title)} จะออกในอีก ${m>=60?Math.floor(m/60)+' ชม. ':''}${m%60} นาที ราคาอาจเหวี่ยงแรง ควรรอดูหลังข่าว`:`ข่าว${tn(e.title)} เพิ่งออก ราคาอาจผันผวนสูง`}
+function newsTick(){const now=Date.now();for(const e of news){const k=e.title+e.date;if(e.impact==='High'&&e.ts>now&&e.ts-now<=15*60e3&&!warned.has(k)){warned.add(k);ls.set('warned',[...warned].slice(-50));notify('ข่าวแรงใกล้ออก',`${tn(e.title)} เวลา ${new Date(e.ts).toLocaleTimeString('th-TH',{hour:'2-digit',minute:'2-digit'})} น.`)}}showNews()}
+loadNews();setInterval(loadNews,30*60e3);setInterval(newsTick,30e3);
+const cIds=['cType','cBuy','cW','cFee','cGoal'],cs=ls.get('calc')||{};cIds.forEach(i=>{if(cs[i]!=null&&cs[i]!=='')$(i).value=cs[i];$(i).addEventListener('input',calc);$(i).addEventListener('change',calc)});
+function calc(){
+  const o={};cIds.forEach(i=>o[i]=$(i).value);ls.set('calc',o);
+  const bar=$('cType').value==='bar',sellNow=th?(bar?th.barSell:th.ornSell):null,buyNow=th?(bar?th.barBuy:th.ornBuy):null;
+  if(sellNow)$('cBuy').placeholder=fmt(sellNow,0);
+  const bp=+$('cBuy').value||sellNow,w=+$('cW').value||0,fee=+$('cFee').value||0,goal=+$('cGoal').value||0;
+  if(!bp||!buyNow||!w){$('cres').innerHTML='<div class="mute">รอราคาประกาศสมาคมฯ…</div>';return}
+  const cost=bp*w+fee,val=buyNow*w,pl=val-cost,be=cost/w,need=be-buyNow,tgt=(cost+goal)/w,k=spot?buyNow/spot:null;
+  const usd=x=>k?` (ทองโลก ~+$${fmt(x/k,0)})`:'';
+  $('cres').innerHTML=`<div><small>ต้นทุนรวม</small><b>฿${fmt(cost,0)}</b></div><div><small>ขายคืนวันนี้ได้ (รับซื้อ ฿${fmt(buyNow,0)})</small><b>฿${fmt(val,0)}</b></div><div><small>กำไร / ขาดทุนตอนนี้</small><b id="pl" class="${pl>=0?'u':'d'}">${pl>=0?'+':'-'}฿${fmt(Math.abs(pl),0)}</b></div>`+
+   `<div><small>ราคารับซื้อที่คุ้มทุน</small><b>฿${fmt(be,0)}</b><small>${need>0?`ต้องขึ้นอีก ฿${fmt(need,0)}${usd(need)}`:'ผ่านจุดคุ้มทุนแล้ว'}</small></div>`+
+   (goal?`<div><small>ได้กำไร ฿${fmt(goal,0)} เมื่อรับซื้อถึง</small><b>฿${fmt(tgt,0)}</b><small>${tgt>buyNow?`ต้องขึ้นอีก ฿${fmt(tgt-buyNow,0)}${usd(tgt-buyNow)}`:'ถึงเป้าแล้ว'}</small></div>`:'');
+  $('cnote').textContent=`ส่วนต่างซื้อ-ขายของ${bar?'ทองแท่ง':'ทองรูปพรรณ'}ตอนนี้ ฿${fmt(sellNow-buyNow,0)} ต่อบาททองคำ`+(bar?'':' · ราคารับซื้อทองรูปพรรณของสมาคมฯ เป็นราคาฐานภาษี ร้านจริงมักรับซื้อต่ำกว่านี้ และค่ากำเหน็จไม่ได้คืน');
+}
+calc();
+
 setInterval(()=>{if(!document.hidden)loadSpot()},3000);
 setInterval(()=>{if(!document.hidden)loadBars()},30000);
 setInterval(()=>{loadThb();loadRef();loadDaily()},15*60000);
