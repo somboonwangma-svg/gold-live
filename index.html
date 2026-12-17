@@ -43,7 +43,7 @@ h1{font-size:20px;margin:0}
 main{padding:0 12px 40px}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px;margin-top:14px}
 .tabs{display:flex;gap:6px;overflow-x:auto;margin-top:14px}
-button{font:inherit;font-size:16px;min-height:44px;padding:8px 14px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer;flex:none}
+button,.btn{font:inherit;text-decoration:none;display:inline-flex;align-items:center;font-size:16px;min-height:44px;padding:8px 14px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer;flex:none}
 button.on,button.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 button:focus-visible,input:focus-visible{outline:3px solid var(--gold2);outline-offset:2px}
 #chart{width:100%;height:460px;display:block;touch-action:pan-y}
@@ -89,6 +89,12 @@ footer a{color:var(--blue)}
 <p class="mute">ระดับราคาที่ควรรอเข้าซื้อหรือขาย คำนวณจาก Pivot ของวันก่อน แนวรับแนวต้านบนกราฟ และความผันผวน (ATR) กรอบสีทองคือฝั่งที่ตรงกับแนวโน้มรายวัน</p>
 <div id="zones"><p class="mute">กำลังคำนวณ…</p></div>
 <div id="piv"></div>
+</div>
+
+<div class="card">
+<h2>ขอความเห็น AI</h2>
+<p class="mute">แคปหน้าจอกราฟในแอปนี้ แล้วกดปุ่มด้านล่างเพื่อเปิดหน้าวิเคราะห์ใน Claude จากนั้นอัปโหลดภาพในส่วน "วิเคราะห์จากภาพกราฟ" (ใช้แพ็กเกจ Claude ที่มีอยู่ ไม่เสียเงินเพิ่ม)</p>
+<a class="btn" href="https://claude.ai/artifact/M5p3gV2rfhbtXuF5NNz28t" target="_blank" rel="noopener">เปิดหน้าวิเคราะห์ด้วย Claude</a>
 </div>
 
 <div class="card">
