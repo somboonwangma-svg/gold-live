@@ -70,7 +70,7 @@ footer a{color:var(--blue)}
 </div></header>
 <main><div class="w">
 <div class="tabs" id="tabs">
-<button data-k="5m" class="on">5 นาที</button><button data-k="15m">15 นาที</button><button data-k="1h">1 ชั่วโมง</button><button data-k="1d">รายวัน</button><button data-k="1wk">รายสัปดาห์</button>
+<button data-k="1m" class="on">1 นาที</button><button data-k="5m">5 นาที</button><button data-k="15m">15 นาที</button><button data-k="1h">1 ชั่วโมง</button><button data-k="1d">รายวัน</button><button data-k="1wk">รายสัปดาห์</button>
 </div>
 <div class="card">
 <svg id="chart" role="img" aria-label="กราฟแท่งเทียนราคาทองพร้อม RSI และ MACD"></svg>
@@ -93,16 +93,16 @@ footer a{color:var(--blue)}
 <button class="pri" id="install">ติดตั้งลงมือถือ</button>
 </div>
 </div></main>
-<footer><div class="w">ราคาจาก <a href="https://xaus.com/api" target="_blank" rel="noopener">xaus.com API</a> (ราคา Spot อัปเดตทุก 10 วินาที) · ราคาทองไทยเป็นการประมาณจาก Spot และค่าเงินบาท อาจต่างจากประกาศสมาคมค้าทองคำ · สัญญาณคำนวณอัตโนมัติ ไม่ใช่คำแนะนำการลงทุน</div></footer>
+<footer><div class="w">ราคาจาก <a href="https://xaus.com/api" target="_blank" rel="noopener">xaus.com API</a> (ราคา Spot อัปเดตทุก 3 วินาที แท่งเทียนล่าสุดขยับตามราคาสด) · ราคาทองไทยเป็นการประมาณจาก Spot และค่าเงินบาท อาจต่างจากประกาศสมาคมค้าทองคำ · สัญญาณคำนวณอัตโนมัติ ไม่ใช่คำแนะนำการลงทุน</div></footer>
 
 <script>
 {
 const API='https://xaus.com/api/v1/';
-const TF={'5m':{range:'5d',interval:'5m',f:20,s:50,fmt:'t'},'15m':{range:'1mo',interval:'15m',f:20,s:50,fmt:'t'},'1h':{range:'3mo',interval:'60m',f:20,s:50,fmt:'t'},'1d':{range:'2y',interval:'1d',f:20,s:50,fmt:'d'},'1wk':{range:'10y',interval:'1wk',f:20,s:50,fmt:'d'}};
+const TF={'1m':{range:'1d',interval:'1m',f:20,s:50,fmt:'t',iv:60},'5m':{range:'5d',interval:'5m',f:20,s:50,fmt:'t',iv:300},'15m':{range:'1mo',interval:'15m',f:20,s:50,fmt:'t',iv:900},'1h':{range:'3mo',interval:'60m',f:20,s:50,fmt:'t',iv:3600},'1d':{range:'2y',interval:'1d',f:20,s:50,fmt:'d',iv:86400},'1wk':{range:'10y',interval:'1wk',f:20,s:50,fmt:'d',iv:604800}};
 const $=i=>document.getElementById(i);
 const fmt=(n,d=2)=>n==null||!isFinite(n)?'–':Number(n).toLocaleString('th-TH',{minimumFractionDigits:d,maximumFractionDigits:d});
 const ls={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
-let tf=ls.get('tf')||'5m',bars=[],spot=null,prevSpot=null,thbG=null,lastVerdict=null,dTrend=null,alerts=ls.get('alerts')||{};
+let tf=ls.get('tf')||'1m',bars=[],spot=null,prevSpot=null,thbG=null,lastVerdict=null,dTrend=null,alerts=ls.get('alerts')||{};
 $('above').value=alerts.above||'';$('below').value=alerts.below||'';
 
 const ema=(a,n)=>{const k=2/(n+1);let e=null;return a.map((x,i)=>{if(i<n-1)return null;e=e==null?a.slice(0,n).reduce((s,y)=>s+y,0)/n:x*k+e*(1-k);return e})};
@@ -150,7 +150,7 @@ function signals(A){
   return{out,v,sum};
 }
 const tlabel=t=>{const d=new Date(t*1000);return TF[tf].fmt==='t'?d.toLocaleString('th-TH',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):d.toLocaleDateString('th-TH',{day:'numeric',month:'short',year:'2-digit'})};
-const tfName={'5m':'5 นาที','15m':'15 นาที','1h':'1 ชม.','1d':'รายวัน','1wk':'รายสัปดาห์'};
+const tfName={'1m':'1 นาที','5m':'5 นาที','15m':'15 นาที','1h':'1 ชม.','1d':'รายวัน','1wk':'รายสัปดาห์'};
 
 function render(){
   const svg=$('chart');
@@ -204,7 +204,9 @@ async function loadBars(){
   }catch(e){$('chart').innerHTML='<text x="12" y="40" fill="currentColor" font-size="15">โหลดกราฟไม่สำเร็จ จะลองใหม่อัตโนมัติ</text>'}
 }
 function mergeSpot(){
-  if(!spot||!bars.length)return;const b=bars[bars.length-1];b.c=spot;b.h=Math.max(b.h,spot);b.l=Math.min(b.l,spot);
+  if(!spot||!bars.length)return;const iv=TF[tf].iv,now=Date.now()/1000;let b=bars[bars.length-1];
+  if(iv<86400&&now>=b.t+iv&&now-b.t<iv*30){b={t:Math.floor(now/iv)*iv,o:b.c,h:Math.max(b.c,spot),l:Math.min(b.c,spot),c:spot};bars.push(b)}
+  b.c=spot;b.h=Math.max(b.h,spot);b.l=Math.min(b.l,spot);
 }
 async function loadSpot(){
   try{
@@ -250,9 +252,9 @@ function setTf(k){tf=k;ls.set('tf',k);lastVerdict=null;document.querySelectorAll
 document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>setTf(b.dataset.k));
 const ro=new ResizeObserver(()=>render());ro.observe($('chart'));
 
-setTf(TF[tf]?tf:'5m');loadDaily();loadRef().then(updFigs);loadThb();loadSpot();
-setInterval(()=>{if(!document.hidden)loadSpot()},10000);
-setInterval(()=>{if(!document.hidden)loadBars()},60000);
+setTf(TF[tf]?tf:'1m');loadDaily();loadRef().then(updFigs);loadThb();loadSpot();
+setInterval(()=>{if(!document.hidden)loadSpot()},3000);
+setInterval(()=>{if(!document.hidden)loadBars()},30000);
 setInterval(()=>{loadThb();loadRef();loadDaily()},15*60000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){loadSpot();loadBars()}});
 }
