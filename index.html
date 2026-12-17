@@ -34,6 +34,11 @@ h1{font-size:20px;margin:0}
 #plan{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,130px),1fr));gap:6px 14px;margin-top:10px}
 #plan div{display:flex;flex-direction:column}#plan small{font-size:13px;opacity:.75}#plan b{font-size:18px}
 #why{margin:8px 0 0;padding-left:18px;font-size:15px}
+#zones{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px}
+.z{border-radius:12px;padding:10px 12px;border:2px solid var(--line)}.z.b{border-color:var(--up)}.z.s{border-color:var(--dn)}.z.pref{box-shadow:0 0 0 3px var(--gold)}
+.z h3{margin:0;font-size:17px}.z .px{font-size:26px;font-weight:700;line-height:1.2}.z.b .px{color:var(--up)}.z.s .px{color:var(--dn)}
+.z dl{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;margin:6px 0;font-size:15px}.z dt{color:var(--mute)}.z dd{margin:0;font-weight:600}
+#piv{font-size:14px;color:var(--mute);margin-top:8px}
 #call .note{font-size:13px;opacity:.7;margin-top:6px}
 main{padding:0 12px 40px}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px;margin-top:14px}
@@ -77,6 +82,13 @@ footer a{color:var(--blue)}
 <div id="tip">แตะกราฟเพื่อดูราคาแต่ละแท่ง · ลูกศรเขียว/แดง จุดที่เคยเกิดสัญญาณซื้อ/ขาย · เส้นน้ำเงิน EMA20 · ม่วง EMA50 · เขียวประ แนวรับ · แดงประ แนวต้าน</div>
 <div class="sig" id="sig"></div>
 <p id="summary"></p>
+</div>
+
+<div class="card">
+<h2>แผนราคาล่วงหน้า (วันนี้)</h2>
+<p class="mute">ระดับราคาที่ควรรอเข้าซื้อหรือขาย คำนวณจาก Pivot ของวันก่อน แนวรับแนวต้านบนกราฟ และความผันผวน (ATR) กรอบสีทองคือฝั่งที่ตรงกับแนวโน้มรายวัน</p>
+<div id="zones"><p class="mute">กำลังคำนวณ…</p></div>
+<div id="piv"></div>
 </div>
 
 <div class="card">
@@ -164,6 +176,7 @@ function render(){
     const k=tf+':'+D.act;if(lastVerdict&&lastVerdict!==k&&lastVerdict.split(':')[0]===tf)notify(`สัญญาณ${nm}`,`${tfName[tf]} ที่ราคา ${fmt(D.p)}`+(D.plan?` · SL ${fmt(D.plan.sl)} · TP ${fmt(D.plan.tp1)}`:''));lastVerdict=k}
   $('sig').innerHTML=S.out.map(o=>`<div class="${o.c}"><small>${o.t}</small><b>${o.v}</b><small>${o.d}</small></div>`).join('');
   $('summary').textContent=S.sum;
+  zones(A);
   const W=svg.clientWidth||360,Hh=460,L=4,R=62,P1=[8,272],P2=[290,362],P3=[380,452];
   const show=Math.min(A.n,Math.max(30,Math.floor((W-L-R)/6))),st=A.n-show,step=(W-L-R)/show,X=i=>L+(i-st+.5)*step;
   const vis=[...A.H.slice(st),...A.L.slice(st),A.lv.sup,A.lv.res,...A.f.slice(st),...A.s.slice(st)].filter(v=>v!=null);
@@ -221,8 +234,30 @@ async function loadSpot(){
 }
 async function loadDaily(){try{const d=await j('chart?symbol=xau&range=1y&interval=1d');const c=(d.points||[]).map(p=>+p.c).filter(isFinite);if(c.length<60)return;const f=ema(c,20),s=ema(c,50),n=c.length-1;dTrend=c[n]>f[n]&&f[n]>s[n]?'up':c[n]<f[n]&&f[n]<s[n]?'down':'side';render()}catch(e){}}
 let dayRef=null;
-async function loadRef(){try{const d=await j('history?days=30&compact=1');const pts=d.points||[];if(pts.length>1)dayRef=+pts[pts.length-2].c;window._hist=d}catch(e){}}
+async function loadRef(){try{const d=await j('history?days=30');const pts=d.points||[];if(pts.length>1)dayRef=+pts[pts.length-2].c;window._hist=d}catch(e){}}
 async function loadThb(){try{const d=await j('spot?currency=THB&unit=gram');const v=+(d.xau?.price);if(isFinite(v))thbG=v}catch(e){}}
+function prevDay(){
+  const pts=(window._hist?.points||[]).map(p=>Array.isArray(p)?{d:p[0],c:+p[1],h:+p[2],l:+p[3]}:{d:p.d,c:+p.c,h:+(p.h??p.c),l:+(p.l??p.c)}).filter(p=>isFinite(p.c));
+  if(!pts.length)return null;const t=new Date().toISOString().slice(0,10);let k=pts.length-1;if(String(pts[k].d).slice(0,10)===t&&k>0)k--;return pts[k];
+}
+let zKey='';
+function zones(A){
+  const pd=prevDay(),p=A.c[A.n-1];
+  const at=A.atr[A.n-1]||p*.002;
+  let P,S1,S2,R1,R2;
+  if(pd&&pd.h>pd.l){P=(pd.h+pd.l+pd.c)/3;R1=2*P-pd.l;S1=2*P-pd.h;R2=P+(pd.h-pd.l);S2=P-(pd.h-pd.l)}
+  const near=(arr,cmp)=>arr.filter(v=>v!=null&&isFinite(v)&&cmp(v)).sort((a,b)=>Math.abs(a-p)-Math.abs(b-p))[0];
+  const buy=near([S1,A.lv.sup,P],v=>v<p)??p-1.5*at, sell=near([R1,A.lv.res,P],v=>v>p)??p+1.5*at;
+  const bSL=Math.min(near([S2,S1,A.lv.sup],v=>v<buy-at*.3)??buy-1.5*at,buy-at), bTP=near([P,R1,A.lv.res,R2],v=>v>=buy+1.5*(buy-bSL))??buy+2*(buy-bSL);
+  const sSL=Math.max(near([R2,R1,A.lv.res],v=>v>sell+at*.3)??sell+1.5*at,sell+at), sTP=near([P,S1,A.lv.sup,S2],v=>v<=sell-1.5*(sSL-sell))??sell-2*(sSL-sell);
+  const pref=dTrend==='up'?'b':dTrend==='down'?'s':'';
+  const box=(c,t,px,sl,tp,how)=>`<div class="z ${c}${pref===c?' pref':''}"><h3>${t}</h3><div class="px">${fmt(px)}</div><dl><dt>ห่างราคาปัจจุบัน</dt><dd>${fmt(Math.abs(px-p))} ดอลลาร์</dd><dt>ตัดขาดทุน</dt><dd>${fmt(sl)}</dd><dt>เป้ากำไร</dt><dd>${fmt(tp)}</dd><dt>กำไร:ความเสี่ยง</dt><dd>1 : ${fmt(Math.abs(tp-px)/Math.abs(px-sl),1)}</dd></dl><div class="mute">${how}</div><div class="row"><button data-al="${c}" data-v="${px.toFixed(2)}">เตือนเมื่อถึงราคานี้</button></div></div>`;
+  const k=[buy,sell,bSL,sSL,bTP,sTP,pref].map(v=>typeof v==='number'?v.toFixed(1):v).join();
+  if(k===zKey)return;zKey=k;
+  $('zones').innerHTML=box('b','รอซื้อที่',buy,bSL,bTP,'ตั้งซื้อเมื่อราคาย่อลงมาถึง ถ้าหลุดจุดตัดขาดทุนให้ออก')+box('s','รอขายที่',sell,sSL,sTP,'ตั้งขายเมื่อราคาขึ้นไปถึง ถ้าทะลุจุดตัดขาดทุนให้ออก');
+  $('piv').textContent=P?`Pivot วันก่อน (${String(pd.d).slice(0,10)}): R2 ${fmt(R2)} · R1 ${fmt(R1)} · P ${fmt(P)} · S1 ${fmt(S1)} · S2 ${fmt(S2)} · ATR ${tfName[tf]} ${fmt(at)}`:'ยังไม่มีข้อมูลวันก่อน ใช้แนวรับแนวต้านบนกราฟแทน';
+  $('zones').querySelectorAll('button').forEach(b=>b.onclick=()=>{const v=+b.dataset.v;if(b.dataset.al==='b'){alerts.below=v;$('below').value=v}else{alerts.above=v;$('above').value=v}ls.set('alerts',alerts);b.textContent='ตั้งเตือนแล้ว ✓'});
+}
 function updFigs(){
   let h='';
   if(dayRef){const c=spot-dayRef;$('chg').textContent=`${c>=0?'+':''}${fmt(c)} (${c>=0?'+':''}${fmt(c/dayRef*100)}%) จากปิดวันก่อน · XAU/USD ต่อออนซ์`}
@@ -248,7 +283,7 @@ let dip=null;addEventListener('beforeinstallprompt',e=>{e.preventDefault();dip=e
 $('install').onclick=async()=>{if(!dip)return;dip.prompt();await dip.userChoice;dip=null;$('install').style.display='none'};
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 
-function setTf(k){tf=k;ls.set('tf',k);lastVerdict=null;document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.k===k));bars=[];render();loadBars()}
+function setTf(k){tf=k;zKey='';ls.set('tf',k);lastVerdict=null;document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.k===k));bars=[];render();loadBars()}
 document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>setTf(b.dataset.k));
 const ro=new ResizeObserver(()=>render());ro.observe($('chart'));
 
