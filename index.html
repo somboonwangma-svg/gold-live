@@ -280,7 +280,11 @@ async function loadTh(){try{const r=await fetch('https://raw.githubusercontent.c
   if(d&&isFinite(d.barSell)&&isFinite(d.barBuy)){const ch=th&&(th.barSell!==d.barSell);if(ch)notify('สมาคมฯ ปรับราคา',`ทองแท่งขายออก ฿${fmt(d.barSell,0)} (${d.barSell>th.barSell?'+':''}${fmt(d.barSell-th.barSell,0)})`);th=d;updFigs();calc()}}catch(e){}}
 let dayRef=null;
 async function loadRef(){try{const d=await j('history?days=30');const pts=d.points||[];if(pts.length>1)dayRef=+pts[pts.length-2].c;window._hist=d}catch(e){}}
-async function loadThb(){try{const d=await j('spot?currency=THB&unit=gram');const v=+(d.xau?.price);if(isFinite(v))thbG=v}catch(e){}}
+let thbOz=null;
+async function loadThb(){try{const d=await j('spot?currency=THB');const v=+(d.xau?.price);if(isFinite(v)&&v>0){thbOz=v;thbG=v/31.1035;updFigs();calc()}}catch(e){}}
+function thBase(){if(!th||!thbOz)return null;if(th.spotTHB)return th.spotTHB;const k='base:'+(th.changedAt||th.round);let b=ls.get(k);if(!b){b=thbOz;ls.set(k,b)}return b}
+const r50=x=>Math.round(x/50)*50;
+function thLive(){const b=thBase();if(!b)return null;const r=thbOz/b;return{r,barSell:r50(th.barSell*r),barBuy:r50(th.barBuy*r),ornSell:r50(th.ornSell*r),ornBuy:Math.round(th.ornBuy*r*100)/100}}
 function prevDay(){
   const pts=(window._hist?.points||[]).map(p=>Array.isArray(p)?{d:p[0],c:+p[1],h:+p[2],l:+p[3]}:{d:p.d,c:+p.c,h:+(p.h??p.c),l:+(p.l??p.c)}).filter(p=>isFinite(p.c));
   if(!pts.length)return null;const t=new Date().toISOString().slice(0,10);let k=pts.length-1;if(String(pts[k].d).slice(0,10)===t&&k>0)k--;return pts[k];
@@ -296,7 +300,7 @@ function zones(A){
   const bSL=Math.min(near([S2,S1,A.lv.sup],v=>v<buy-at*.3)??buy-1.5*at,buy-at), bTP=near([P,R1,A.lv.res,R2],v=>v>=buy+1.5*(buy-bSL))??buy+2*(buy-bSL);
   const sSL=Math.max(near([R2,R1,A.lv.res],v=>v>sell+at*.3)??sell+1.5*at,sell+at), sTP=near([P,S1,A.lv.sup,S2],v=>v<=sell-1.5*(sSL-sell))??sell-2*(sSL-sell);
   const pref=dTrend==='up'?'b':dTrend==='down'?'s':'';
-  const anc=c=>th?(c==='b'?th.barSell:th.barBuy):thbG?thbG*15.244*.965:null;
+  const tl=thLive();const anc=c=>tl?(c==='b'?tl.barSell:tl.barBuy):th?(c==='b'?th.barSell:th.barBuy):thbG?thbG*15.244*.965:null;
   const B=(c,x)=>{const a=anc(c);return a&&spot?'฿'+fmt(Math.round(a*x/spot/50)*50,0):''};
   const box=(c,t,px,sl,tp,how)=>`<div class="z ${c}${pref===c?' pref':''}"><h3>${t}</h3><div class="px">${fmt(px)}</div>${B(c,px)?`<div class="bt">ทองแท่งไทยประมาณ <b>${B(c,px)}</b></div>`:''}<dl><dt>ห่างราคาปัจจุบัน</dt><dd>${fmt(Math.abs(px-p))} ดอลลาร์${anc(c)&&spot?` (~฿${fmt(Math.round(anc(c)*Math.abs(px-p)/spot/50)*50,0)})`:''}</dd><dt>ตัดขาดทุน</dt><dd>${fmt(sl)} ${B(c,sl)?'· '+B(c,sl):''}</dd><dt>เป้ากำไร</dt><dd>${fmt(tp)} ${B(c,tp)?'· '+B(c,tp):''}</dd><dt>กำไร:ความเสี่ยง</dt><dd>1 : ${fmt(Math.abs(tp-px)/Math.abs(px-sl),1)}</dd></dl><div class="mute">${how}</div><div class="row"><button data-al="${c}" data-v="${px.toFixed(2)}">เตือนเมื่อถึงราคานี้</button></div></div>`;
   const k=[buy,sell,bSL,sSL,bTP,sTP,pref,th?.barSell,thbG&&Math.round(thbG),spot&&Math.round(spot/2)].map(v=>typeof v==='number'?v.toFixed(1):v).join();
@@ -308,11 +312,13 @@ function zones(A){
 function updFigs(){
   let h='';
   if(dayRef){const c=spot-dayRef;$('chg').textContent=`${c>=0?'+':''}${fmt(c)} (${c>=0?'+':''}${fmt(c/dayRef*100)}%) จากปิดวันก่อน · XAU/USD ต่อออนซ์`}
-  if(th){h+=`<div><small>ทองแท่ง ขายออก / รับซื้อ</small><b>฿${fmt(th.barSell,0)} / ${fmt(th.barBuy,0)}</b></div><div><small>ทองรูปพรรณ ขายออก / รับซื้อ</small><b>฿${fmt(th.ornSell,0)} / ${fmt(th.ornBuy,0)}</b></div>`}
+  const tl=thLive();
+  if(tl){const d=tl.barSell-th.barSell;h+=`<div><small>ทองแท่งไทย สด (ขายออก / รับซื้อ)</small><b>฿${fmt(tl.barSell,0)} / ${fmt(tl.barBuy,0)}</b><small>${d===0?'เท่าราคาประกาศ':(d>0?'▲ +':'▼ -')+fmt(Math.abs(d),0)+' จากประกาศ'}</small></div><div><small>ทองรูปพรรณ สด (ขายออก / รับซื้อ)</small><b>฿${fmt(tl.ornSell,0)} / ${fmt(tl.ornBuy,0)}</b></div>`}
+  else if(th){h+=`<div><small>ทองแท่ง ขายออก / รับซื้อ</small><b>฿${fmt(th.barSell,0)} / ${fmt(th.barBuy,0)}</b></div><div><small>ทองรูปพรรณ ขายออก / รับซื้อ</small><b>฿${fmt(th.ornSell,0)} / ${fmt(th.ornBuy,0)}</b></div>`}
   else if(thbG){const bar=thbG*15.244*0.965;h+=`<div><small>ทองแท่ง 96.5% (ประมาณจาก Spot)</small><b>฿${fmt(Math.round(bar/50)*50,0)}</b></div>`}
   const H=window._hist;if(H?.ranges?.day)h+=`<div><small>กรอบวันนี้</small><b>${fmt(H.ranges.day.low,0)}–${fmt(H.ranges.day.high,0)}</b></div>`;
   if(H?.return_ytd_pct!=null)h+=`<div><small>ตั้งแต่ต้นปี</small><b>${H.return_ytd_pct>=0?'+':''}${fmt(H.return_ytd_pct)}%</b></div>`;
-  if(th)h+=`<div style="flex-basis:100%"><small>ราคาสมาคมค้าทองคำ${th.round?' ครั้งที่ '+th.round:''}${th.announced?' · '+th.announced:''}${thbG?` · Spot คิดเป็นบาทละประมาณ ฿${fmt(Math.round(thbG*15.244*.965/50)*50,0)}`:''}</small></div>`;
+  if(th)h+=`<div style="flex-basis:100%"><small>ประกาศสมาคมค้าทองคำ${th.round?' ครั้งที่ '+th.round:''}${th.announced?' · '+th.announced:''}: แท่ง ฿${fmt(th.barSell,0)} / ${fmt(th.barBuy,0)} · รูปพรรณ ฿${fmt(th.ornSell,0)} / ${fmt(th.ornBuy,0)}${tl?' · ราคาสดขยับตามทองโลก × ค่าเงินบาท':''}${thbOz?` · ทองโลก ฿${fmt(thbOz,0)}/ออนซ์`:''}</small></div>`;
   $('figs').innerHTML=h;
 }
 
@@ -355,7 +361,7 @@ loadNews();setInterval(loadNews,30*60e3);setInterval(newsTick,30e3);
 const cIds=['cType','cBuy','cW','cFee','cGoal'],cs=ls.get('calc')||{};cIds.forEach(i=>{if(cs[i]!=null&&cs[i]!=='')$(i).value=cs[i];$(i).addEventListener('input',calc);$(i).addEventListener('change',calc)});
 function calc(){
   const o={};cIds.forEach(i=>o[i]=$(i).value);ls.set('calc',o);
-  const bar=$('cType').value==='bar',sellNow=th?(bar?th.barSell:th.ornSell):null,buyNow=th?(bar?th.barBuy:th.ornBuy):null;
+  const tl=thLive()||th,bar=$('cType').value==='bar',sellNow=tl?(bar?tl.barSell:tl.ornSell):null,buyNow=tl?(bar?tl.barBuy:tl.ornBuy):null;
   if(sellNow)$('cBuy').placeholder=fmt(sellNow,0);
   const bp=+$('cBuy').value||sellNow,w=+$('cW').value||0,fee=+$('cFee').value||0,goal=+$('cGoal').value||0;
   if(!bp||!buyNow||!w){$('cres').innerHTML='<div class="mute">รอราคาประกาศสมาคมฯ…</div>';return}
@@ -424,6 +430,7 @@ $('jClear').onclick=()=>{journal=[];ls.set('journal',[]);showJournal()};
 showJournal();setTimeout(runBt,4000);
 
 setInterval(()=>{if(!document.hidden)loadSpot()},3000);
+setInterval(()=>{if(!document.hidden)loadThb()},6000);
 setInterval(()=>{if(!document.hidden)loadBars()},30000);
 setInterval(()=>{loadThb();loadRef();loadDaily()},15*60000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){loadSpot();loadBars()}});

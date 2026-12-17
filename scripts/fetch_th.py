@@ -66,6 +66,11 @@ def main():
         print("no change"); return
     now = datetime.now(TH).isoformat(timespec="seconds")
     p.update({"changedAt": now, "source": "สมาคมค้าทองคำ goldtraders.or.th"})
+    try:
+        d = json.load(urllib.request.urlopen(urllib.request.Request("https://xaus.com/api/v1/spot?currency=THB", headers={"User-Agent": "Mozilla/5.0 (gold-live)"}), timeout=20))
+        p["spotTHB"] = float(d["xau"]["price"])
+    except Exception as e:
+        print("spot THB fetch failed", e)
     os.makedirs("data", exist_ok=True)
     json.dump(p, open(OUT, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     hist = json.load(open(HIST, encoding="utf-8")) if os.path.exists(HIST) else []
