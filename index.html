@@ -44,6 +44,9 @@ h1{font-size:20px;margin:0}
 #calc .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:8px 12px}#calc label{display:flex;flex-direction:column;font-size:14px;color:var(--mute)}#calc input,#calc select{width:100%;font:inherit;font-size:16px;min-height:44px;padding:6px 10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
 #cres{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:8px 14px;margin-top:12px}#cres div{display:flex;flex-direction:column}#cres small{font-size:13px;color:var(--mute)}#cres b{font-size:20px}
 #pl.u{color:var(--up)}#pl.d{color:var(--dn)}
+.tbl{width:100%;border-collapse:collapse;font-size:15px}.tbl th,.tbl td{text-align:start;padding:6px 4px;border-top:1px solid var(--line)}.tbl th{font-size:13px;color:var(--mute);font-weight:400}.tbl small{color:var(--mute)}
+.u-t{color:var(--up)}.d-t{color:var(--dn)}
+.scroll{overflow-x:auto}
 #piv{font-size:14px;color:var(--mute);margin-top:8px}
 #call .note{font-size:13px;opacity:.7;margin-top:6px}
 main{padding:0 12px 40px}
@@ -114,6 +117,18 @@ footer a{color:var(--blue)}
 </div>
 <div id="cres"></div>
 <p class="mute" id="cnote"></p>
+</div>
+
+<div class="card">
+<h2>สถิติความแม่นยำ</h2>
+<p class="mute">ทดสอบสูตรสัญญาณเดียวกับด้านบนกับกราฟย้อนหลัง: ทุกครั้งที่เกิดสัญญาณซื้อหรือขาย ดูว่าราคาไปถึงเป้าที่ 1 หรือโดนตัดขาดทุนก่อน (ถ้าแท่งเดียวโดนทั้งคู่ นับเป็นขาดทุน) R คือกำไรเทียบกับความเสี่ยงต่อไม้</p>
+<div class="scroll"><table class="tbl"><thead><tr><th>ไทม์เฟรม</th><th>สัญญาณ</th><th>แม่น</th><th>รวม R</th><th>ต่อออนซ์</th></tr></thead><tbody id="btBody"><tr><td colspan="5" class="mute">กำลังทดสอบ…</td></tr></tbody></table></div>
+<p id="btSum"></p>
+<div class="row"><button id="btGo">ทดสอบใหม่</button></div>
+<h2 style="margin-top:16px">บันทึกสัญญาณจริง</h2>
+<p class="mute" id="jSum"></p>
+<div class="scroll"><table class="tbl"><tbody id="jBody"></tbody></table></div>
+<div class="row"><button id="jClear">ล้างบันทึก</button></div>
 </div>
 
 <div class="card">
@@ -200,7 +215,7 @@ function render(){
     $('plan').innerHTML=D.plan?[['จุดเข้า',D.p],['ตัดขาดทุน (SL)',D.plan.sl],['เป้าที่ 1',D.plan.tp1],['เป้าที่ 2',D.plan.tp2]].map(([a,b])=>`<div><small>${a}</small><b>${fmt(b)}</b></div>`).join('')+`<div><small>กำไร:ความเสี่ยง</small><b>1 : ${fmt(D.plan.rr,1)}</b></div>`:'';
     const hn=hotNews();if(hn)D.why.unshift(hn);
     $('why').innerHTML=D.why.map(w=>`<li>${w}</li>`).join('');
-    const k=tf+':'+D.act;if(lastVerdict&&lastVerdict!==k&&lastVerdict.split(':')[0]===tf)notify(`สัญญาณ${nm}`,`${tfName[tf]} ที่ราคา ${fmt(D.p)}`+(D.plan?` · SL ${fmt(D.plan.sl)} · TP ${fmt(D.plan.tp1)}`:''));lastVerdict=k}
+    const k=tf+':'+D.act;if(lastVerdict&&lastVerdict!==k&&lastVerdict.split(':')[0]===tf)notify(`สัญญาณ${nm}`,`${tfName[tf]} ที่ราคา ${fmt(D.p)}`+(D.plan?` · SL ${fmt(D.plan.sl)} · TP ${fmt(D.plan.tp1)}`:''));if(D.act!=='wait'&&lastVerdict!==k)logSignal(D);lastVerdict=k}
   $('sig').innerHTML=S.out.map(o=>`<div class="${o.c}"><small>${o.t}</small><b>${o.v}</b><small>${o.d}</small></div>`).join('');
   $('summary').textContent=S.sum;
   zones(A);
@@ -256,7 +271,7 @@ async function loadSpot(){
     const day=bars.length&&tf!=='1d'&&tf!=='1wk'?null:null;
     $('dot').className='live';$('dotT').textContent='สด · '+new Date().toLocaleTimeString('th-TH',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
     if(d.data_state?.status&&d.data_state.status!=='live'&&d.stale)$('dotT').textContent='ตลาดปิด / ข้อมูลล่าช้า';
-    checkAlerts(p);mergeSpot();updFigs(d);render();
+    checkAlerts(p);resolveJournal(p);mergeSpot();updFigs(d);render();
   }catch(e){$('dot').className='';$('dotT').textContent='ขาดการเชื่อมต่อ'}
 }
 async function loadDaily(){try{const d=await j('chart?symbol=xau&range=1y&interval=1d');const c=(d.points||[]).map(p=>+p.c).filter(isFinite);if(c.length<60)return;const f=ema(c,20),s=ema(c,50),n=c.length-1;dTrend=c[n]>f[n]&&f[n]>s[n]?'up':c[n]<f[n]&&f[n]<s[n]?'down':'side';render()}catch(e){}}
@@ -352,6 +367,61 @@ function calc(){
   $('cnote').textContent=`ส่วนต่างซื้อ-ขายของ${bar?'ทองแท่ง':'ทองรูปพรรณ'}ตอนนี้ ฿${fmt(sellNow-buyNow,0)} ต่อบาททองคำ`+(bar?'':' · ราคารับซื้อทองรูปพรรณของสมาคมฯ เป็นราคาฐานภาษี ร้านจริงมักรับซื้อต่ำกว่านี้ และค่ากำเหน็จไม่ได้คืน');
 }
 calc();
+
+function tradePlan(A,i,act){
+  const p=A.c[i],at=A.atr[i]||p*.002,lv=levels(A.H.slice(0,i+1),A.L.slice(0,i+1),A.c.slice(0,i+1),80);
+  if(act==='buy'){const sl=Math.min(lv.sup,p-1.5*at),r=p-sl,tp=Math.max(lv.res,p+r);if(lv.res-p<r*.8)return null;return{sl,tp}}
+  const sl=Math.max(lv.res,p+1.5*at),r=sl-p,tp=Math.min(lv.sup,p-r);if(p-lv.sup<r*.8)return null;return{sl,tp};
+}
+function backtest(bs){
+  const save=bars;bars=bs;const A=analyse();bars=save;
+  const tr=[];let prev='wait',open=null;
+  for(let i=60;i<A.n;i++){
+    const b=bs[i];
+    if(open){const buy=open.act==='buy',hitSL=buy?b.l<=open.sl:b.h>=open.sl,hitTP=buy?b.h>=open.tp:b.l<=open.tp;
+      if(hitSL||hitTP){const win=hitTP&&!hitSL;open.res=win?'win':'loss';open.R=win?Math.abs(open.tp-open.e)/Math.abs(open.e-open.sl):-1;open.usd=win?Math.abs(open.tp-open.e):-Math.abs(open.e-open.sl);tr.push(open);open=null}}
+    const a=rawAct(scoreAt(A,i));
+    if(!open&&a!==prev&&a!=='wait'){const pl=tradePlan(A,i,a);if(pl)open={act:a,t:b.t,e:A.c[i],...pl}}
+    prev=a;
+  }
+  return{tr,open};
+}
+function sumStats(tr){const w=tr.filter(t=>t.res==='win').length,n=tr.length,R=tr.reduce((s,t)=>s+t.R,0),usd=tr.reduce((s,t)=>s+t.usd,0);return{n,w,l:n-w,wr:n?w/n*100:0,avgR:n?R/n:0,R,usd}}
+const statRow=(name,s,extra='')=>`<tr><td>${name}</td><td>${s.n}</td><td>${s.n?fmt(s.wr,0)+'%':'–'}</td><td class="${s.R>=0?'u-t':'d-t'}">${s.n?(s.R>=0?'+':'')+fmt(s.R,1)+'R':'–'}</td><td class="${s.usd>=0?'u-t':'d-t'}">${s.n?(s.usd>=0?'+':'-')+'$'+fmt(Math.abs(s.usd),0):'–'}</td></tr>${extra}`;
+const bt={};
+function showBt(){
+  const rows=Object.keys(TF).filter(k=>bt[k]).map(k=>statRow(tfName[k]+` <small>(${bt[k].span})</small>`,sumStats(bt[k].tr))).join('');
+  $('btBody').innerHTML=rows||'<tr><td colspan="5" class="mute">กำลังทดสอบ…</td></tr>';
+  const all=[].concat(...Object.values(bt).map(x=>x.tr));const s=sumStats(all);
+  $('btSum').textContent=all.length?`รวมทุกไทม์เฟรม ${s.n} สัญญาณ ถูก ${s.w} ผิด ${s.l} (แม่น ${fmt(s.wr,0)}%) · กำไรเฉลี่ย ${fmt(s.avgR,2)}R ต่อไม้ ${s.R>=0?'คือสูตรนี้ทำกำไรในอดีต':'คือสูตรนี้ขาดทุนในอดีต'}`:'';
+}
+function btSpan(bs){const d=(bs[bs.length-1].t-bs[0].t)/86400;return d<2?`${fmt(d*24,0)} ชม.`:d<60?`${fmt(d,0)} วัน`:`${fmt(d/30,0)} เดือน`}
+async function runBt(){
+  $('btGo').disabled=true;
+  for(const k of Object.keys(TF)){try{const T=TF[k];const d=await j(`chart?symbol=xau&range=${T.range}&interval=${T.interval}`);
+    const bs=(d.points||[]).filter(p=>p&&isFinite(p.c)&&isFinite(p.o)).map(p=>({t:p.t,o:+p.o,h:+p.h,l:+p.l,c:+p.c}));
+    if(bs.length>80){const save=tf;tf=k;bt[k]={...backtest(bs),span:btSpan(bs)};tf=save}showBt()}catch(e){}}
+  $('btGo').disabled=false;ls.set('btAt',Date.now());
+}
+$('btGo').onclick=runBt;
+let journal=ls.get('journal')||[];
+function logSignal(D){
+  if(!D.plan)return;const last=journal[journal.length-1];if(last&&last.tf===tf&&last.act===D.act&&last.res==='open')return;
+  journal.push({t:Date.now(),tf,act:D.act,e:D.p,sl:D.plan.sl,tp:D.plan.tp1,res:'open'});journal=journal.slice(-200);ls.set('journal',journal);showJournal();
+}
+function resolveJournal(p){
+  let ch=false;for(const t of journal){if(t.res!=='open')continue;const buy=t.act==='buy';
+    if(buy?p<=t.sl:p>=t.sl){t.res='loss';t.R=-1;t.usd=-Math.abs(t.e-t.sl);t.end=Date.now();ch=true;notify('สัญญาณโดนตัดขาดทุน',`${tfName[t.tf]} ${buy?'ซื้อ':'ขาย'} ${fmt(t.e)} → ${fmt(p)}`)}
+    else if(buy?p>=t.tp:p<=t.tp){t.res='win';t.R=Math.abs(t.tp-t.e)/Math.abs(t.e-t.sl);t.usd=Math.abs(t.tp-t.e);t.end=Date.now();ch=true;notify('สัญญาณถึงเป้ากำไร',`${tfName[t.tf]} ${buy?'ซื้อ':'ขาย'} ${fmt(t.e)} → ${fmt(p)}`)}}
+  if(ch){ls.set('journal',journal);showJournal()}
+}
+function showJournal(){
+  const done=journal.filter(t=>t.res!=='open'),s=sumStats(done),op=journal.filter(t=>t.res==='open').length;
+  $('jSum').textContent=journal.length?`บันทึกจริง ${journal.length} สัญญาณ · ปิดแล้ว ${s.n} (ถูก ${s.w} ผิด ${s.l}${s.n?' · แม่น '+fmt(s.wr,0)+'%':''}) · ยังเปิดอยู่ ${op}`:'ยังไม่มีสัญญาณที่บันทึก แอปจะบันทึกเองเมื่อเกิดสัญญาณซื้อหรือขาย';
+  $('jBody').innerHTML=journal.slice(-15).reverse().map(t=>`<tr><td>${new Date(t.t).toLocaleString('th-TH',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}</td><td>${tfName[t.tf]||t.tf}</td><td class="${t.act==='buy'?'u-t':'d-t'}">${t.act==='buy'?'ซื้อ':'ขาย'} ${fmt(t.e)}</td><td>${t.res==='open'?'รอผล':t.res==='win'?'<span class="u-t">ถึงเป้า</span>':'<span class="d-t">ตัดขาดทุน</span>'}</td></tr>`).join('');
+}
+$('jClear').onclick=()=>{journal=[];ls.set('journal',[]);showJournal()};
+showJournal();setTimeout(runBt,4000);
 
 setInterval(()=>{if(!document.hidden)loadSpot()},3000);
 setInterval(()=>{if(!document.hidden)loadBars()},30000);
