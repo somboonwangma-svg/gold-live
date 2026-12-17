@@ -111,7 +111,7 @@ footer a{color:var(--blue)}
 <button class="pri" id="install">ติดตั้งลงมือถือ</button>
 </div>
 </div></main>
-<footer><div class="w">ราคาจาก <a href="https://xaus.com/api" target="_blank" rel="noopener">xaus.com API</a> (ราคา Spot อัปเดตทุก 3 วินาที แท่งเทียนล่าสุดขยับตามราคาสด) · ราคาทองไทยเป็นการประมาณจาก Spot และค่าเงินบาท อาจต่างจากประกาศสมาคมค้าทองคำ · สัญญาณคำนวณอัตโนมัติ ไม่ใช่คำแนะนำการลงทุน</div></footer>
+<footer><div class="w">ราคาจาก <a href="https://xaus.com/api" target="_blank" rel="noopener">xaus.com API</a> (ราคา Spot อัปเดตทุก 3 วินาที แท่งเทียนล่าสุดขยับตามราคาสด) · ราคาทองไทยตามประกาศสมาคมค้าทองคำ (goldtraders.or.th) ตรวจทุก 5 นาที ถ้ายังไม่มีข้อมูลจะแสดงค่าประมาณจาก Spot แทน · สัญญาณคำนวณอัตโนมัติ ไม่ใช่คำแนะนำการลงทุน</div></footer>
 
 <script>
 {
@@ -239,6 +239,9 @@ async function loadSpot(){
   }catch(e){$('dot').className='';$('dotT').textContent='ขาดการเชื่อมต่อ'}
 }
 async function loadDaily(){try{const d=await j('chart?symbol=xau&range=1y&interval=1d');const c=(d.points||[]).map(p=>+p.c).filter(isFinite);if(c.length<60)return;const f=ema(c,20),s=ema(c,50),n=c.length-1;dTrend=c[n]>f[n]&&f[n]>s[n]?'up':c[n]<f[n]&&f[n]<s[n]?'down':'side';render()}catch(e){}}
+let th=null;
+async function loadTh(){try{const r=await fetch('https://raw.githubusercontent.com/somboonwangma-svg/gold-live/main/data/gold-th.json?'+Date.now(),{cache:'no-store'});if(!r.ok)return;const d=await r.json();
+  if(d&&isFinite(d.barSell)&&isFinite(d.barBuy)){const ch=th&&(th.barSell!==d.barSell);if(ch)notify('สมาคมฯ ปรับราคา',`ทองแท่งขายออก ฿${fmt(d.barSell,0)} (${d.barSell>th.barSell?'+':''}${fmt(d.barSell-th.barSell,0)})`);th=d;updFigs()}}catch(e){}}
 let dayRef=null;
 async function loadRef(){try{const d=await j('history?days=30');const pts=d.points||[];if(pts.length>1)dayRef=+pts[pts.length-2].c;window._hist=d}catch(e){}}
 async function loadThb(){try{const d=await j('spot?currency=THB&unit=gram');const v=+(d.xau?.price);if(isFinite(v))thbG=v}catch(e){}}
@@ -267,9 +270,11 @@ function zones(A){
 function updFigs(){
   let h='';
   if(dayRef){const c=spot-dayRef;$('chg').textContent=`${c>=0?'+':''}${fmt(c)} (${c>=0?'+':''}${fmt(c/dayRef*100)}%) จากปิดวันก่อน · XAU/USD ต่อออนซ์`}
-  if(thbG){const bar=thbG*15.244*0.965;h+=`<div><small>ทองแท่ง 96.5% (ประมาณ)</small><b>฿${fmt(Math.round(bar/50)*50,0)}</b></div>`}
+  if(th){h+=`<div><small>ทองแท่ง ขายออก / รับซื้อ</small><b>฿${fmt(th.barSell,0)} / ${fmt(th.barBuy,0)}</b></div><div><small>ทองรูปพรรณ ขายออก / รับซื้อ</small><b>฿${fmt(th.ornSell,0)} / ${fmt(th.ornBuy,0)}</b></div>`}
+  else if(thbG){const bar=thbG*15.244*0.965;h+=`<div><small>ทองแท่ง 96.5% (ประมาณจาก Spot)</small><b>฿${fmt(Math.round(bar/50)*50,0)}</b></div>`}
   const H=window._hist;if(H?.ranges?.day)h+=`<div><small>กรอบวันนี้</small><b>${fmt(H.ranges.day.low,0)}–${fmt(H.ranges.day.high,0)}</b></div>`;
   if(H?.return_ytd_pct!=null)h+=`<div><small>ตั้งแต่ต้นปี</small><b>${H.return_ytd_pct>=0?'+':''}${fmt(H.return_ytd_pct)}%</b></div>`;
+  if(th)h+=`<div style="flex-basis:100%"><small>ราคาสมาคมค้าทองคำ${th.round?' ครั้งที่ '+th.round:''}${th.announced?' · '+th.announced:''}${thbG?` · Spot คิดเป็นบาทละประมาณ ฿${fmt(Math.round(thbG*15.244*.965/50)*50,0)}`:''}</small></div>`;
   $('figs').innerHTML=h;
 }
 
@@ -293,7 +298,8 @@ function setTf(k){tf=k;zKey='';ls.set('tf',k);lastVerdict=null;document.querySel
 document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>setTf(b.dataset.k));
 const ro=new ResizeObserver(()=>render());ro.observe($('chart'));
 
-setTf(TF[tf]?tf:'1m');loadDaily();loadRef().then(updFigs);loadThb();loadSpot();
+setTf(TF[tf]?tf:'1m');loadDaily();loadRef().then(updFigs);loadThb();loadTh();loadSpot();
+setInterval(()=>{if(!document.hidden)loadTh()},60000);
 setInterval(()=>{if(!document.hidden)loadSpot()},3000);
 setInterval(()=>{if(!document.hidden)loadBars()},30000);
 setInterval(()=>{loadThb();loadRef();loadDaily()},15*60000);
