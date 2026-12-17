@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ทองสด</title>
+<meta name="theme-color" content="#e2b53a">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fbf8f1,#14110a);--ink:light-dark(#1d1708,#f3ead2);--mute:light-dark(#6b6150,#b3a688);--gold:#e2b53a;--gold2:light-dark(#a87a10,#e8c25a);--panel:light-dark(#fff,#1f1a10);--line:light-dark(#e6dcc6,#3a3120);--up:light-dark(#0f8a4a,#3fcf82);--dn:light-dark(#c8321f,#ff6b55);--blue:light-dark(#2357c7,#7fa6ff);--violet:light-dark(#8a3fb8,#c79bff)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans Thai",system-ui,sans-serif;overflow-x:clip}
+header{background:var(--gold);color:#1d1708;padding:14px 16px 16px;padding-top:max(14px,env(safe-area-inset-top))}
+.w{max-width:1000px;margin:0 auto}
+.top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+h1{font-size:20px;margin:0}
+#dot{font-size:13px;display:flex;align-items:center;gap:6px}
+#dot i{width:9px;height:9px;border-radius:50%;background:#555;display:inline-block}
+#dot.live i{background:#0f8a4a;animation:p 1.6s infinite}
+@keyframes p{50%{opacity:.3}}@media(prefers-reduced-motion:reduce){#dot i{animation:none}}
+#price{font-size:clamp(40px,11vw,60px);font-weight:700;line-height:1.05;margin-top:6px;transition:color .4s}
+#price.up{color:#0b6b39}#price.dn{color:#a3240f}
+#chg{font-size:18px;font-weight:600}
+.figs{display:flex;flex-wrap:wrap;gap:6px 22px;margin-top:10px}
+.figs div{display:flex;flex-direction:column}.figs small{font-size:13px;opacity:.8}.figs b{font-size:19px}
+#verdict{margin-top:12px;font-size:18px;font-weight:700;background:#1d1708;color:#f3ead2;border-radius:10px;padding:8px 12px}
+main{padding:0 12px 40px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px;margin-top:14px}
+.tabs{display:flex;gap:6px;overflow-x:auto;margin-top:14px}
+button{font:inherit;font-size:16px;min-height:44px;padding:8px 14px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer;flex:none}
+button.on,button.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--gold2);outline-offset:2px}
+#chart{width:100%;height:460px;display:block;touch-action:pan-y}
+#tip{font-size:14px;color:var(--mute);min-height:22px}
+.sig{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:10px}
+.sig div{border-left:4px solid var(--line);padding:2px 10px}
+.sig .u{border-color:var(--up)}.sig .d{border-color:var(--dn)}.sig .n{border-color:var(--gold2)}
+.sig small{display:block;color:var(--mute);font-size:13px}.sig b{font-size:17px}
+#summary{font-size:17px;margin:12px 0 0}
+h2{font-size:19px;margin:0 0 8px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px}
+input[type=number]{font:inherit;font-size:16px;width:9em;min-height:44px;padding:6px 10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.mute{color:var(--mute);font-size:14px}
+#log{font-size:14px;margin:8px 0 0;padding-left:18px;max-height:200px;overflow:auto}
+#install{display:none}
+footer{font-size:13px;color:var(--mute);padding:0 16px 30px}
+footer a{color:var(--blue)}
+</style>
+</head>
+<body>
+<header><div class="w">
+<div class="top"><h1>ทองสด · วิเคราะห์กราฟ</h1><span id="dot"><i></i><span id="dotT">กำลังเชื่อมต่อ…</span></span></div>
+<div id="price">–</div>
+<div id="chg">XAU/USD ต่อออนซ์</div>
+<div class="figs" id="figs"></div>
+<div id="verdict">กำลังคำนวณสัญญาณ…</div>
+</div></header>
+<main><div class="w">
+<div class="tabs" id="tabs">
+<button data-k="5m" class="on">5 นาที</button><button data-k="15m">15 นาที</button><button data-k="1h">1 ชั่วโมง</button><button data-k="1d">รายวัน</button><button data-k="1wk">รายสัปดาห์</button>
+</div>
+<div class="card">
+<svg id="chart" role="img" aria-label="กราฟแท่งเทียนราคาทองพร้อม RSI และ MACD"></svg>
+<div id="tip">แตะกราฟเพื่อดูราคาแต่ละแท่ง · เส้นน้ำเงิน EMA20 · ม่วง EMA50 · เขียวประ แนวรับ · แดงประ แนวต้าน</div>
+<div class="sig" id="sig"></div>
+<p id="summary"></p>
+</div>
+
+<div class="card">
+<h2>แจ้งเตือน</h2>
+<p class="mute">แจ้งเตือนเมื่อราคาแตะระดับที่ตั้งไว้ หรือเมื่อสัญญาณรวมเปลี่ยน ทำงานขณะเปิดแอปไว้ (รวมถึงตอนพับแอปไว้ระยะสั้น)</p>
+<div class="row"><label for="above">ราคาขึ้นถึง</label><input type="number" id="above" inputmode="decimal"><label for="below">ราคาลงถึง</label><input type="number" id="below" inputmode="decimal"></div>
+<div class="row"><button class="pri" id="saveA">บันทึกการแจ้งเตือน</button><button id="perm">อนุญาตการแจ้งเตือน</button><span class="mute" id="aSt"></span></div>
+<ol id="log"></ol>
+</div>
+
+<div class="card">
+<h2>ติดตั้งแอป</h2>
+<p class="mute">บน Android: กดปุ่มด้านล่าง หรือเมนู ⋮ ของ Chrome แล้วเลือก “ติดตั้งแอป / เพิ่มลงในหน้าจอหลัก”</p>
+<button class="pri" id="install">ติดตั้งลงมือถือ</button>
+</div>
+</div></main>
+<footer><div class="w">ราคาจาก <a href="https://xaus.com/api" target="_blank" rel="noopener">xaus.com API</a> (ราคา Spot อัปเดตทุก 10 วินาที) · ราคาทองไทยเป็นการประมาณจาก Spot และค่าเงินบาท อาจต่างจากประกาศสมาคมค้าทองคำ · สัญญาณคำนวณอัตโนมัติ ไม่ใช่คำแนะนำการลงทุน</div></footer>
+
+<script>
+{
+const API='https://xaus.com/api/v1/';
+const TF={'5m':{range:'5d',interval:'5m',f:20,s:50,fmt:'t'},'15m':{range:'1mo',interval:'15m',f:20,s:50,fmt:'t'},'1h':{range:'3mo',interval:'60m',f:20,s:50,fmt:'t'},'1d':{range:'2y',interval:'1d',f:20,s:50,fmt:'d'},'1wk':{range:'10y',interval:'1wk',f:20,s:50,fmt:'d'}};
+const $=i=>document.getElementById(i);
+const fmt=(n,d=2)=>n==null||!isFinite(n)?'–':Number(n).toLocaleString('th-TH',{minimumFractionDigits:d,maximumFractionDigits:d});
+const ls={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+let tf=ls.get('tf')||'5m',bars=[],spot=null,prevSpot=null,thbG=null,lastVerdict=null,alerts=ls.get('alerts')||{};
+$('above').value=alerts.above||'';$('below').value=alerts.below||'';
+
+const ema=(a,n)=>{const k=2/(n+1);let e=null;return a.map((x,i)=>{if(i<n-1)return null;e=e==null?a.slice(0,n).reduce((s,y)=>s+y,0)/n:x*k+e*(1-k);return e})};
+const rsi=(a,n=14)=>{const r=a.map(()=>null);if(a.length<=n)return r;let g=0,l=0;for(let i=1;i<=n;i++){const d=a[i]-a[i-1];d>0?g+=d:l-=d}g/=n;l/=n;r[n]=l===0?100:100-100/(1+g/l);for(let i=n+1;i<a.length;i++){const d=a[i]-a[i-1];g=(g*(n-1)+Math.max(d,0))/n;l=(l*(n-1)+Math.max(-d,0))/n;r[i]=l===0?100:100-100/(1+g/l)}return r};
+const macd=a=>{const f=ema(a,12),s=ema(a,26),m=a.map((_,i)=>f[i]!=null&&s[i]!=null?f[i]-s[i]:null),st=m.findIndex(x=>x!=null),sg=a.map(()=>null);if(st>=0&&m.length-st>=9)ema(m.slice(st),9).forEach((v,i)=>sg[st+i]=v);return{m,sg,h:m.map((x,i)=>x!=null&&sg[i]!=null?x-sg[i]:null)}};
+function levels(H,L,c,look){const n=c.length,s=Math.max(2,n-look),piv=[];for(let i=s;i<n-2;i++){if(H[i]>=Math.max(H[i-1],H[i-2],H[i+1],H[i+2]))piv.push(H[i]);if(L[i]<=Math.min(L[i-1],L[i-2],L[i+1],L[i+2]))piv.push(L[i])}const p=c[n-1];return{res:piv.filter(x=>x>p*1.0005).sort((a,b)=>a-b)[0]??Math.max(...H.slice(s)),sup:piv.filter(x=>x<p*.9995).sort((a,b)=>b-a)[0]??Math.min(...L.slice(s))}}
+
+function analyse(){
+  const c=bars.map(b=>b.c),H=bars.map(b=>b.h),L=bars.map(b=>b.l),T=TF[tf];
+  return{c,H,L,n:c.length,f:ema(c,T.f),s:ema(c,T.s),r:rsi(c),m:macd(c),lv:levels(H,L,c,80)};
+}
+function signals(A){
+  const i=A.n-1,p=A.c[i],f=A.f[i],s=A.s[i],r=A.r[i],h=A.m.h[i],hp=A.m.h[i-1],out=[];let score=0;
+  if(f!=null&&s!=null){const up=p>f&&f>s,dn=p<f&&f<s;score+=up?2:dn?-2:p>s?1:-1;out.push({t:'แนวโน้ม (EMA20/50)',v:up?'ขาขึ้น':dn?'ขาลง':'แกว่งตัว',c:up?'u':dn?'d':'n',d:`EMA20 ${fmt(f)} · EMA50 ${fmt(s)}`})}
+  if(r!=null){score+=r>70?-1:r<30?1:r>=50?.5:-.5;out.push({t:'RSI 14',v:`${fmt(r,1)} · ${r>70?'ซื้อมากเกินไป':r<30?'ขายมากเกินไป':r>=50?'แรงซื้อเหนือกว่า':'แรงขายเหนือกว่า'}`,c:r>70?'d':r<30?'u':r>=50?'u':'d',d:r>70?'ระวังการย่อตัว':r<30?'มีโอกาสเด้งกลับ':'ยังไม่สุดทาง'})}
+  if(h!=null){const x=hp!=null&&Math.sign(h)!==Math.sign(hp);score+=h>0?1:-1;out.push({t:'MACD',v:(h>0?'โมเมนตัมบวก':'โมเมนตัมลบ')+(x?(h>0?' · เพิ่งตัดขึ้น':' · เพิ่งตัดลง'):''),c:h>0?'u':'d',d:`ฮิสโตแกรม ${fmt(h)}`})}
+  out.push({t:'แนวรับ / แนวต้าน',v:`${fmt(A.lv.sup)} / ${fmt(A.lv.res)}`,c:'n',d:`ห่างแนวรับ ${fmt(p-A.lv.sup)} · ห่างแนวต้าน ${fmt(A.lv.res-p)} ดอลลาร์`});
+  const v=score>=2.5?'ขาขึ้น · สัญญาณบวก':score<=-2.5?'ขาลง · สัญญาณลบ':score>0?'เอียงบวก · รอยืนยัน':score<0?'เอียงลบ · รอยืนยัน':'ไม่ชัดเจน · แกว่งตัว';
+  let sum=score>=2.5?'ราคายืนเหนือเส้นค่าเฉลี่ยและโมเมนตัมเป็นบวก ภาพรวมยังเป็นขาขึ้น ':score<=-2.5?'ราคาอยู่ใต้เส้นค่าเฉลี่ยและโมเมนตัมเป็นลบ ภาพรวมยังเป็นขาลง ':'สัญญาณยังขัดกัน ราคามีแนวโน้มแกว่งในกรอบ ';
+  sum+=`จับตาแนวรับ ${fmt(A.lv.sup)} หากหลุดอาจลงต่อ และแนวต้าน ${fmt(A.lv.res)} หากผ่านได้อาจขึ้นต่อ.`;
+  if(r>70)sum+=' RSI สูงเกิน 70 ระวังแรงขายทำกำไร.';if(r<30)sum+=' RSI ต่ำกว่า 30 อาจมีแรงซื้อกลับ.';
+  return{out,v,sum};
+}
+const tlabel=t=>{const d=new Date(t*1000);return TF[tf].fmt==='t'?d.toLocaleString('th-TH',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):d.toLocaleDateString('th-TH',{day:'numeric',month:'short',year:'2-digit'})};
+const tfName={'5m':'5 นาที','15m':'15 นาที','1h':'1 ชม.','1d':'รายวัน','1wk':'รายสัปดาห์'};
+
+function render(){
+  const svg=$('chart');
+  if(bars.length<30){svg.innerHTML='<text x="12" y="40" fill="currentColor" font-size="15">กำลังโหลดกราฟ…</text>';return}
+  const A=analyse(),S=signals(A);
+  $('verdict').textContent=`สัญญาณ ${tfName[tf]}: ${S.v}`;
+  $('sig').innerHTML=S.out.map(o=>`<div class="${o.c}"><small>${o.t}</small><b>${o.v}</b><small>${o.d}</small></div>`).join('');
+  $('summary').textContent=S.sum;
+  const key=tf+':'+S.v;if(lastVerdict&&lastVerdict!==key&&lastVerdict.split(':')[0]===tf)notify('สัญญาณเปลี่ยน',`${tfName[tf]}: ${S.v} ที่ราคา ${fmt(A.c[A.n-1])}`);lastVerdict=key;
+  const W=svg.clientWidth||360,Hh=460,L=4,R=62,P1=[8,272],P2=[290,362],P3=[380,452];
+  const show=Math.min(A.n,Math.max(30,Math.floor((W-L-R)/6))),st=A.n-show,step=(W-L-R)/show,X=i=>L+(i-st+.5)*step;
+  const vis=[...A.H.slice(st),...A.L.slice(st),A.lv.sup,A.lv.res,...A.f.slice(st),...A.s.slice(st)].filter(v=>v!=null);
+  let lo=Math.min(...vis),hi=Math.max(...vis);const pd=(hi-lo)*.05||1;lo-=pd;hi+=pd;
+  const Y=v=>P1[1]-(v-lo)/(hi-lo)*(P1[1]-P1[0]);
+  const path=(a,y)=>{let d='',pen=0;for(let i=st;i<A.n;i++){if(a[i]==null){pen=0;continue}d+=(pen?'L':'M')+X(i).toFixed(1)+','+y(a[i]).toFixed(1);pen=1}return d};
+  let g='';
+  for(let k=0;k<=4;k++){const v=lo+(hi-lo)*k/4;g+=`<line x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${W-R+4}" y="${Y(v)+4}" font-size="11" fill="var(--mute)">${fmt(v,0)}</text>`}
+  g+=`<line x1="${L}" x2="${W-R}" y1="${Y(A.lv.sup)}" y2="${Y(A.lv.sup)}" stroke="var(--up)" stroke-dasharray="5 4"/><line x1="${L}" x2="${W-R}" y1="${Y(A.lv.res)}" y2="${Y(A.lv.res)}" stroke="var(--dn)" stroke-dasharray="5 4"/>`;
+  const bw=Math.max(1,step*.65);
+  for(let i=st;i<A.n;i++){const b=bars[i],up=b.c>=b.o,col=up?'var(--up)':'var(--dn)';g+=`<line x1="${X(i)}" x2="${X(i)}" y1="${Y(b.h)}" y2="${Y(b.l)}" stroke="${col}"/><rect x="${X(i)-bw/2}" y="${Y(Math.max(b.o,b.c))}" width="${bw}" height="${Math.max(1,Math.abs(Y(b.o)-Y(b.c)))}" fill="${col}"/>`}
+  g+=`<path d="${path(A.f,Y)}" fill="none" stroke="var(--blue)" stroke-width="1.4"/><path d="${path(A.s,Y)}" fill="none" stroke="var(--violet)" stroke-width="1.4"/>`;
+  const p=A.c[A.n-1];g+=`<line x1="${L}" x2="${W-R}" y1="${Y(p)}" y2="${Y(p)}" stroke="var(--gold2)" stroke-dasharray="2 2"/><rect x="${W-R+1}" y="${Y(p)-10}" width="${R-2}" height="20" rx="4" fill="var(--gold2)"/><text x="${W-R+4}" y="${Y(p)+4}" font-size="11" font-weight="700" fill="var(--bg)">${fmt(p,1)}</text>`;
+  const RY=v=>P2[1]-v/100*(P2[1]-P2[0]);
+  g+=`<text x="${L}" y="${P2[0]-4}" font-size="11" fill="var(--mute)">RSI ${fmt(A.r[A.n-1],1)}</text><rect x="${L}" y="${RY(70)}" width="${W-L-R}" height="${RY(30)-RY(70)}" fill="var(--gold)" opacity=".12"/>`;
+  [30,70].forEach(v=>g+=`<line x1="${L}" x2="${W-R}" y1="${RY(v)}" y2="${RY(v)}" stroke="var(--line)"/><text x="${W-R+4}" y="${RY(v)+4}" font-size="11" fill="var(--mute)">${v}</text>`);
+  g+=`<path d="${path(A.r,RY)}" fill="none" stroke="var(--violet)" stroke-width="1.5"/>`;
+  const mv=[...A.m.m.slice(st),...A.m.sg.slice(st),...A.m.h.slice(st)].filter(v=>v!=null);
+  if(mv.length){const mx=Math.max(...mv.map(Math.abs))||1,MY=v=>(P3[0]+P3[1])/2-v/mx*(P3[1]-P3[0])/2;
+    g+=`<text x="${L}" y="${P3[0]-4}" font-size="11" fill="var(--mute)">MACD</text><line x1="${L}" x2="${W-R}" y1="${MY(0)}" y2="${MY(0)}" stroke="var(--line)"/>`;
+    for(let i=st;i<A.n;i++){const h=A.m.h[i];if(h==null)continue;g+=`<rect x="${X(i)-bw/2}" y="${Math.min(MY(0),MY(h))}" width="${bw}" height="${Math.abs(MY(h)-MY(0))}" fill="${h>0?'var(--up)':'var(--dn)'}" opacity=".6"/>`}
+    g+=`<path d="${path(A.m.m,MY)}" fill="none" stroke="var(--blue)" stroke-width="1.2"/><path d="${path(A.m.sg,MY)}" fill="none" stroke="var(--dn)" stroke-width="1"/>`}
+  g+=`<text x="${L}" y="${Hh-1}" font-size="11" fill="var(--mute)">${tlabel(bars[st].t)}</text><text x="${W-R}" y="${Hh-1}" font-size="11" fill="var(--mute)" text-anchor="end">${tlabel(bars[A.n-1].t)}</text>`;
+  g+=`<line id="cross" x1="0" x2="0" y1="${P1[0]}" y2="${P3[1]}" stroke="var(--mute)" stroke-dasharray="2 3" visibility="hidden"/>`;
+  svg.setAttribute('viewBox',`0 0 ${W} ${Hh}`);svg.innerHTML=g;
+  svg.onpointermove=svg.onpointerdown=e=>{const b=svg.getBoundingClientRect(),x=(e.clientX-b.left)*W/b.width;let i=Math.floor(st+(x-L)/step);i=Math.max(st,Math.min(A.n-1,i));const c=$('cross');c.setAttribute('x1',X(i));c.setAttribute('x2',X(i));c.setAttribute('visibility','visible');const k=bars[i];
+    $('tip').textContent=`${tlabel(k.t)} · เปิด ${fmt(k.o)} สูง ${fmt(k.h)} ต่ำ ${fmt(k.l)} ปิด ${fmt(k.c)} · RSI ${fmt(A.r[i],1)}`};
+}
+
+async function j(path){const r=await fetch(API+path,{cache:'no-store'});if(!r.ok)throw new Error(r.status);return r.json()}
+async function loadBars(){
+  const T=TF[tf];
+  try{const d=await j(`chart?symbol=xau&range=${T.range}&interval=${T.interval}`);
+    bars=(d.points||[]).filter(p=>p&&isFinite(p.c)&&isFinite(p.o)).map(p=>({t:p.t,o:+p.o,h:+p.h,l:+p.l,c:+p.c}));
+    mergeSpot();render();
+  }catch(e){$('chart').innerHTML='<text x="12" y="40" fill="currentColor" font-size="15">โหลดกราฟไม่สำเร็จ จะลองใหม่อัตโนมัติ</text>'}
+}
+function mergeSpot(){
+  if(!spot||!bars.length)return;const b=bars[bars.length-1];b.c=spot;b.h=Math.max(b.h,spot);b.l=Math.min(b.l,spot);
+}
+async function loadSpot(){
+  try{
+    const d=await j('spot');const p=+(d.xau?.price??d.spot_usd_oz);if(!isFinite(p))throw 0;
+    prevSpot=spot;spot=p;
+    const el=$('price');el.textContent='$'+fmt(p);el.className=prevSpot==null||prevSpot===p?'':p>prevSpot?'up':'dn';
+    const day=bars.length&&tf!=='1d'&&tf!=='1wk'?null:null;
+    $('dot').className='live';$('dotT').textContent='สด · '+new Date().toLocaleTimeString('th-TH',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+    if(d.data_state?.status&&d.data_state.status!=='live'&&d.stale)$('dotT').textContent='ตลาดปิด / ข้อมูลล่าช้า';
+    checkAlerts(p);mergeSpot();updFigs(d);render();
+  }catch(e){$('dot').className='';$('dotT').textContent='ขาดการเชื่อมต่อ'}
+}
+let dayRef=null;
+async function loadRef(){try{const d=await j('history?days=30&compact=1');const pts=d.points||[];if(pts.length>1)dayRef=+pts[pts.length-2].c;window._hist=d}catch(e){}}
+async function loadThb(){try{const d=await j('spot?currency=THB&unit=gram');const v=+(d.xau?.price);if(isFinite(v))thbG=v}catch(e){}}
+function updFigs(){
+  let h='';
+  if(dayRef){const c=spot-dayRef;$('chg').textContent=`${c>=0?'+':''}${fmt(c)} (${c>=0?'+':''}${fmt(c/dayRef*100)}%) จากปิดวันก่อน · XAU/USD ต่อออนซ์`}
+  if(thbG){const bar=thbG*15.244*0.965;h+=`<div><small>ทองแท่ง 96.5% (ประมาณ)</small><b>฿${fmt(Math.round(bar/50)*50,0)}</b></div>`}
+  const H=window._hist;if(H?.ranges?.day)h+=`<div><small>กรอบวันนี้</small><b>${fmt(H.ranges.day.low,0)}–${fmt(H.ranges.day.high,0)}</b></div>`;
+  if(H?.return_ytd_pct!=null)h+=`<div><small>ตั้งแต่ต้นปี</small><b>${H.return_ytd_pct>=0?'+':''}${fmt(H.return_ytd_pct)}%</b></div>`;
+  $('figs').innerHTML=h;
+}
+
+function notify(t,b){
+  const li=document.createElement('li');li.textContent=`${new Date().toLocaleTimeString('th-TH',{hour:'2-digit',minute:'2-digit'})} ${t}: ${b}`;$('log').prepend(li);
+  try{if('Notification' in window&&Notification.permission==='granted'){navigator.serviceWorker?.ready.then(r=>r.showNotification(t,{body:b,icon:'icon-192.png',tag:'gold'})).catch(()=>new Notification(t,{body:b}))}}catch(e){}
+  try{navigator.vibrate?.(200)}catch(e){}
+}
+function checkAlerts(p){
+  if(alerts.above&&p>=alerts.above){notify('ราคาขึ้นถึงเป้า',`XAU/USD ${fmt(p)} ≥ ${fmt(alerts.above)}`);alerts.above=null;$('above').value='';ls.set('alerts',alerts)}
+  if(alerts.below&&p<=alerts.below){notify('ราคาลงถึงเป้า',`XAU/USD ${fmt(p)} ≤ ${fmt(alerts.below)}`);alerts.below=null;$('below').value='';ls.set('alerts',alerts)}
+}
+$('saveA').onclick=()=>{alerts={above:+$('above').value||null,below:+$('below').value||null};ls.set('alerts',alerts);$('aSt').textContent='บันทึกแล้ว'};
+$('perm').onclick=async()=>{try{const r=await Notification.requestPermission();$('aSt').textContent=r==='granted'?'เปิดการแจ้งเตือนแล้ว':'ไม่ได้รับอนุญาต'}catch(e){$('aSt').textContent='อุปกรณ์นี้ไม่รองรับการแจ้งเตือน'}};
+
+let dip=null;addEventListener('beforeinstallprompt',e=>{e.preventDefault();dip=e;$('install').style.display='inline-block'});
+$('install').onclick=async()=>{if(!dip)return;dip.prompt();await dip.userChoice;dip=null;$('install').style.display='none'};
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+
+function setTf(k){tf=k;ls.set('tf',k);lastVerdict=null;document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.k===k));bars=[];render();loadBars()}
+document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>setTf(b.dataset.k));
+const ro=new ResizeObserver(()=>render());ro.observe($('chart'));
+
+setTf(TF[tf]?tf:'5m');loadRef().then(updFigs);loadThb();loadSpot();
+setInterval(()=>{if(!document.hidden)loadSpot()},10000);
+setInterval(()=>{if(!document.hidden)loadBars()},60000);
+setInterval(()=>{loadThb();loadRef()},15*60000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){loadSpot();loadBars()}});
+}
+</script>
+</body>
+</html>
