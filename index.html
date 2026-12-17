@@ -26,7 +26,15 @@ h1{font-size:20px;margin:0}
 #chg{font-size:18px;font-weight:600}
 .figs{display:flex;flex-wrap:wrap;gap:6px 22px;margin-top:10px}
 .figs div{display:flex;flex-direction:column}.figs small{font-size:13px;opacity:.8}.figs b{font-size:19px}
-#verdict{margin-top:12px;font-size:18px;font-weight:700;background:#1d1708;color:#f3ead2;border-radius:10px;padding:8px 12px}
+#call{margin-top:12px;background:#1d1708;color:#f3ead2;border-radius:14px;padding:12px 14px}
+#call .act{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+#act{font-size:40px;font-weight:700;line-height:1}
+#act.buy{color:#4ade80}#act.sell{color:#ff7a66}#act.wait{color:#f3d27a}
+#conf{font-size:15px;opacity:.85}
+#plan{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,130px),1fr));gap:6px 14px;margin-top:10px}
+#plan div{display:flex;flex-direction:column}#plan small{font-size:13px;opacity:.75}#plan b{font-size:18px}
+#why{margin:8px 0 0;padding-left:18px;font-size:15px}
+#call .note{font-size:13px;opacity:.7;margin-top:6px}
 main{padding:0 12px 40px}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px;margin-top:14px}
 .tabs{display:flex;gap:6px;overflow-x:auto;margin-top:14px}
@@ -56,7 +64,9 @@ footer a{color:var(--blue)}
 <div id="price">–</div>
 <div id="chg">XAU/USD ต่อออนซ์</div>
 <div class="figs" id="figs"></div>
-<div id="verdict">กำลังคำนวณสัญญาณ…</div>
+<div id="call"><div class="act"><span id="act" class="wait">…</span><span id="conf">กำลังอ่านกราฟ</span></div>
+<div id="plan"></div><ul id="why"></ul>
+<div class="note">คำแนะนำคำนวณจากกราฟอัตโนมัติ ไม่ใช่คำแนะนำการลงทุน ควรตั้งจุดตัดขาดทุนทุกครั้ง</div></div>
 </div></header>
 <main><div class="w">
 <div class="tabs" id="tabs">
@@ -64,7 +74,7 @@ footer a{color:var(--blue)}
 </div>
 <div class="card">
 <svg id="chart" role="img" aria-label="กราฟแท่งเทียนราคาทองพร้อม RSI และ MACD"></svg>
-<div id="tip">แตะกราฟเพื่อดูราคาแต่ละแท่ง · เส้นน้ำเงิน EMA20 · ม่วง EMA50 · เขียวประ แนวรับ · แดงประ แนวต้าน</div>
+<div id="tip">แตะกราฟเพื่อดูราคาแต่ละแท่ง · ลูกศรเขียว/แดง จุดที่เคยเกิดสัญญาณซื้อ/ขาย · เส้นน้ำเงิน EMA20 · ม่วง EMA50 · เขียวประ แนวรับ · แดงประ แนวต้าน</div>
 <div class="sig" id="sig"></div>
 <p id="summary"></p>
 </div>
@@ -92,7 +102,7 @@ const TF={'5m':{range:'5d',interval:'5m',f:20,s:50,fmt:'t'},'15m':{range:'1mo',i
 const $=i=>document.getElementById(i);
 const fmt=(n,d=2)=>n==null||!isFinite(n)?'–':Number(n).toLocaleString('th-TH',{minimumFractionDigits:d,maximumFractionDigits:d});
 const ls={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
-let tf=ls.get('tf')||'5m',bars=[],spot=null,prevSpot=null,thbG=null,lastVerdict=null,alerts=ls.get('alerts')||{};
+let tf=ls.get('tf')||'5m',bars=[],spot=null,prevSpot=null,thbG=null,lastVerdict=null,dTrend=null,alerts=ls.get('alerts')||{};
 $('above').value=alerts.above||'';$('below').value=alerts.below||'';
 
 const ema=(a,n)=>{const k=2/(n+1);let e=null;return a.map((x,i)=>{if(i<n-1)return null;e=e==null?a.slice(0,n).reduce((s,y)=>s+y,0)/n:x*k+e*(1-k);return e})};
@@ -102,7 +112,30 @@ function levels(H,L,c,look){const n=c.length,s=Math.max(2,n-look),piv=[];for(let
 
 function analyse(){
   const c=bars.map(b=>b.c),H=bars.map(b=>b.h),L=bars.map(b=>b.l),T=TF[tf];
-  return{c,H,L,n:c.length,f:ema(c,T.f),s:ema(c,T.s),r:rsi(c),m:macd(c),lv:levels(H,L,c,80)};
+  const tr=bars.map((b,i)=>i?Math.max(b.h-b.l,Math.abs(b.h-bars[i-1].c),Math.abs(b.l-bars[i-1].c)):b.h-b.l);
+  return{c,H,L,n:c.length,f:ema(c,T.f),s:ema(c,T.s),r:rsi(c),m:macd(c),lv:levels(H,L,c,80),atr:ema(tr,14)};
+}
+function scoreAt(A,i){const p=A.c[i],f=A.f[i],s=A.s[i],r=A.r[i],h=A.m.h[i];if(f==null||s==null||r==null||h==null)return null;
+  let sc=(p>f&&f>s?2:p<f&&f<s?-2:p>s?1:-1)+(r>70?-1:r<30?1:r>=50?.5:-.5)+(h>0?1:-1);return{sc,r}}
+const rawAct=x=>!x?'wait':x.sc>=2.5&&x.r<72?'buy':x.sc<=-2.5&&x.r>28?'sell':'wait';
+function decide(A){
+  const i=A.n-1,p=A.c[i],x=scoreAt(A,i);if(!x)return null;
+  let act=rawAct(x),why=[],conf=Math.min(95,Math.round(45+Math.abs(x.sc)*10));
+  const at=A.atr[i]||p*.002,useD=tf!=='1d'&&tf!=='1wk'&&dTrend;
+  if(x.sc>=2.5)why.push('ราคายืนเหนือ EMA20 และ EMA50 โมเมนตัม MACD เป็นบวก');
+  else if(x.sc<=-2.5)why.push('ราคาอยู่ใต้ EMA20 และ EMA50 โมเมนตัม MACD เป็นลบ');
+  else why.push(x.sc>0?'ภาพรวมเอียงบวก แต่ยังไม่ครบเงื่อนไขซื้อ':x.sc<0?'ภาพรวมเอียงลบ แต่ยังไม่ครบเงื่อนไขขาย':'เส้นค่าเฉลี่ย RSI และ MACD ยังให้สัญญาณขัดกัน');
+  if(x.r>70)why.push(`RSI ${fmt(x.r,1)} สูงเกิน 70 ไม่ควรไล่ซื้อ`);if(x.r<30)why.push(`RSI ${fmt(x.r,1)} ต่ำกว่า 30 ไม่ควรไล่ขาย`);
+  if(useD){if(act==='buy'&&dTrend==='down'){act='wait';why.push('แนวโน้มรายวันยังเป็นขาลง สวนเทรนด์ใหญ่ จึงให้รอ')}
+    else if(act==='sell'&&dTrend==='up'){act='wait';why.push('แนวโน้มรายวันยังเป็นขาขึ้น สวนเทรนด์ใหญ่ จึงให้รอ')}
+    else if(act!=='wait'){conf=Math.min(95,conf+10);why.push(`แนวโน้มรายวันเป็น${dTrend==='up'?'ขาขึ้น':dTrend==='down'?'ขาลง':'ไซด์เวย์'} สอดคล้องกัน`)}}
+  let plan=null;
+  if(act==='buy'){const sl=Math.min(A.lv.sup,p-1.5*at),risk=p-sl,tp1=Math.max(A.lv.res,p+risk),tp2=p+2*risk;plan={sl,tp1,tp2,rr:(tp1-p)/risk};
+    if(A.lv.res-p<risk*.8){act='wait';why.push(`แนวต้าน ${fmt(A.lv.res)} อยู่ใกล้เกินไป รอให้ผ่านก่อนค่อยซื้อ`);plan=null}}
+  if(act==='sell'){const sl=Math.max(A.lv.res,p+1.5*at),risk=sl-p,tp1=Math.min(A.lv.sup,p-risk),tp2=p-2*risk;plan={sl,tp1,tp2,rr:(p-tp1)/risk};
+    if(p-A.lv.sup<risk*.8){act='wait';why.push(`แนวรับ ${fmt(A.lv.sup)} อยู่ใกล้เกินไป รอให้หลุดก่อนค่อยขาย`);plan=null}}
+  if(act==='wait'){why.push(`รอซื้อเมื่อยืนเหนือ ${fmt(A.lv.res)} หรือรอขายเมื่อหลุด ${fmt(A.lv.sup)}`);conf=null}
+  return{act,why,conf,plan,p};
 }
 function signals(A){
   const i=A.n-1,p=A.c[i],f=A.f[i],s=A.s[i],r=A.r[i],h=A.m.h[i],hp=A.m.h[i-1],out=[];let score=0;
@@ -111,7 +144,7 @@ function signals(A){
   if(h!=null){const x=hp!=null&&Math.sign(h)!==Math.sign(hp);score+=h>0?1:-1;out.push({t:'MACD',v:(h>0?'โมเมนตัมบวก':'โมเมนตัมลบ')+(x?(h>0?' · เพิ่งตัดขึ้น':' · เพิ่งตัดลง'):''),c:h>0?'u':'d',d:`ฮิสโตแกรม ${fmt(h)}`})}
   out.push({t:'แนวรับ / แนวต้าน',v:`${fmt(A.lv.sup)} / ${fmt(A.lv.res)}`,c:'n',d:`ห่างแนวรับ ${fmt(p-A.lv.sup)} · ห่างแนวต้าน ${fmt(A.lv.res-p)} ดอลลาร์`});
   const v=score>=2.5?'ขาขึ้น · สัญญาณบวก':score<=-2.5?'ขาลง · สัญญาณลบ':score>0?'เอียงบวก · รอยืนยัน':score<0?'เอียงลบ · รอยืนยัน':'ไม่ชัดเจน · แกว่งตัว';
-  let sum=score>=2.5?'ราคายืนเหนือเส้นค่าเฉลี่ยและโมเมนตัมเป็นบวก ภาพรวมยังเป็นขาขึ้น ':score<=-2.5?'ราคาอยู่ใต้เส้นค่าเฉลี่ยและโมเมนตัมเป็นลบ ภาพรวมยังเป็นขาลง ':'สัญญาณยังขัดกัน ราคามีแนวโน้มแกว่งในกรอบ ';
+  let sum=score>=2.5?'ราคายืนเหนือเส้นค่าเฉลี่ยและโมเมนตัมเป็นบวก ภาพรวมยังเป็นขาขึ้น ':score<=-2.5?'ราคาอยู่ใต้เส้นค่าเฉลี่ยและโมเมนตัมเป็นลบ ภาพรวมยังเป็นขาลง ':score>0?'ภาพรวมเอียงบวก แต่ยังมีสัญญาณบางตัวไม่ยืนยัน ':score<0?'ภาพรวมเอียงลบ แต่ยังมีสัญญาณบางตัวไม่ยืนยัน ':'สัญญาณยังขัดกัน ราคามีแนวโน้มแกว่งในกรอบ ';
   sum+=`จับตาแนวรับ ${fmt(A.lv.sup)} หากหลุดอาจลงต่อ และแนวต้าน ${fmt(A.lv.res)} หากผ่านได้อาจขึ้นต่อ.`;
   if(r>70)sum+=' RSI สูงเกิน 70 ระวังแรงขายทำกำไร.';if(r<30)sum+=' RSI ต่ำกว่า 30 อาจมีแรงซื้อกลับ.';
   return{out,v,sum};
@@ -123,10 +156,14 @@ function render(){
   const svg=$('chart');
   if(bars.length<30){svg.innerHTML='<text x="12" y="40" fill="currentColor" font-size="15">กำลังโหลดกราฟ…</text>';return}
   const A=analyse(),S=signals(A);
-  $('verdict').textContent=`สัญญาณ ${tfName[tf]}: ${S.v}`;
+  const D=decide(A);
+  if(D){const nm={buy:'ซื้อ',sell:'ขาย',wait:'รอ'}[D.act];$('act').textContent=nm;$('act').className=D.act;
+    $('conf').textContent=`กราฟ ${tfName[tf]} · ${S.v}`+(D.conf?` · ความมั่นใจ ${D.conf}%`:'');
+    $('plan').innerHTML=D.plan?[['จุดเข้า',D.p],['ตัดขาดทุน (SL)',D.plan.sl],['เป้าที่ 1',D.plan.tp1],['เป้าที่ 2',D.plan.tp2]].map(([a,b])=>`<div><small>${a}</small><b>${fmt(b)}</b></div>`).join('')+`<div><small>กำไร:ความเสี่ยง</small><b>1 : ${fmt(D.plan.rr,1)}</b></div>`:'';
+    $('why').innerHTML=D.why.map(w=>`<li>${w}</li>`).join('');
+    const k=tf+':'+D.act;if(lastVerdict&&lastVerdict!==k&&lastVerdict.split(':')[0]===tf)notify(`สัญญาณ${nm}`,`${tfName[tf]} ที่ราคา ${fmt(D.p)}`+(D.plan?` · SL ${fmt(D.plan.sl)} · TP ${fmt(D.plan.tp1)}`:''));lastVerdict=k}
   $('sig').innerHTML=S.out.map(o=>`<div class="${o.c}"><small>${o.t}</small><b>${o.v}</b><small>${o.d}</small></div>`).join('');
   $('summary').textContent=S.sum;
-  const key=tf+':'+S.v;if(lastVerdict&&lastVerdict!==key&&lastVerdict.split(':')[0]===tf)notify('สัญญาณเปลี่ยน',`${tfName[tf]}: ${S.v} ที่ราคา ${fmt(A.c[A.n-1])}`);lastVerdict=key;
   const W=svg.clientWidth||360,Hh=460,L=4,R=62,P1=[8,272],P2=[290,362],P3=[380,452];
   const show=Math.min(A.n,Math.max(30,Math.floor((W-L-R)/6))),st=A.n-show,step=(W-L-R)/show,X=i=>L+(i-st+.5)*step;
   const vis=[...A.H.slice(st),...A.L.slice(st),A.lv.sup,A.lv.res,...A.f.slice(st),...A.s.slice(st)].filter(v=>v!=null);
@@ -138,6 +175,8 @@ function render(){
   g+=`<line x1="${L}" x2="${W-R}" y1="${Y(A.lv.sup)}" y2="${Y(A.lv.sup)}" stroke="var(--up)" stroke-dasharray="5 4"/><line x1="${L}" x2="${W-R}" y1="${Y(A.lv.res)}" y2="${Y(A.lv.res)}" stroke="var(--dn)" stroke-dasharray="5 4"/>`;
   const bw=Math.max(1,step*.65);
   for(let i=st;i<A.n;i++){const b=bars[i],up=b.c>=b.o,col=up?'var(--up)':'var(--dn)';g+=`<line x1="${X(i)}" x2="${X(i)}" y1="${Y(b.h)}" y2="${Y(b.l)}" stroke="${col}"/><rect x="${X(i)-bw/2}" y="${Y(Math.max(b.o,b.c))}" width="${bw}" height="${Math.max(1,Math.abs(Y(b.o)-Y(b.c)))}" fill="${col}"/>`}
+  {let prev=rawAct(scoreAt(A,st-1>=0?st-1:st));for(let i=st;i<A.n;i++){const a=rawAct(scoreAt(A,i));if(a!==prev&&a!=='wait'){const x=X(i),buy=a==='buy',y=buy?Y(bars[i].l)+6:Y(bars[i].h)-6,d=buy?1:-1;
+    g+=`<path d="M${x},${y}l-6,${10*d}h12z" fill="${buy?'var(--up)':'var(--dn)'}"/><text x="${x}" y="${y+22*d+(buy?0:4)}" font-size="10" text-anchor="middle" fill="${buy?'var(--up)':'var(--dn)'}">${buy?'ซื้อ':'ขาย'}</text>`}prev=a}}
   g+=`<path d="${path(A.f,Y)}" fill="none" stroke="var(--blue)" stroke-width="1.4"/><path d="${path(A.s,Y)}" fill="none" stroke="var(--violet)" stroke-width="1.4"/>`;
   const p=A.c[A.n-1];g+=`<line x1="${L}" x2="${W-R}" y1="${Y(p)}" y2="${Y(p)}" stroke="var(--gold2)" stroke-dasharray="2 2"/><rect x="${W-R+1}" y="${Y(p)-10}" width="${R-2}" height="20" rx="4" fill="var(--gold2)"/><text x="${W-R+4}" y="${Y(p)+4}" font-size="11" font-weight="700" fill="var(--bg)">${fmt(p,1)}</text>`;
   const RY=v=>P2[1]-v/100*(P2[1]-P2[0]);
@@ -178,6 +217,7 @@ async function loadSpot(){
     checkAlerts(p);mergeSpot();updFigs(d);render();
   }catch(e){$('dot').className='';$('dotT').textContent='ขาดการเชื่อมต่อ'}
 }
+async function loadDaily(){try{const d=await j('chart?symbol=xau&range=1y&interval=1d');const c=(d.points||[]).map(p=>+p.c).filter(isFinite);if(c.length<60)return;const f=ema(c,20),s=ema(c,50),n=c.length-1;dTrend=c[n]>f[n]&&f[n]>s[n]?'up':c[n]<f[n]&&f[n]<s[n]?'down':'side';render()}catch(e){}}
 let dayRef=null;
 async function loadRef(){try{const d=await j('history?days=30&compact=1');const pts=d.points||[];if(pts.length>1)dayRef=+pts[pts.length-2].c;window._hist=d}catch(e){}}
 async function loadThb(){try{const d=await j('spot?currency=THB&unit=gram');const v=+(d.xau?.price);if(isFinite(v))thbG=v}catch(e){}}
@@ -210,10 +250,10 @@ function setTf(k){tf=k;ls.set('tf',k);lastVerdict=null;document.querySelectorAll
 document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>setTf(b.dataset.k));
 const ro=new ResizeObserver(()=>render());ro.observe($('chart'));
 
-setTf(TF[tf]?tf:'5m');loadRef().then(updFigs);loadThb();loadSpot();
+setTf(TF[tf]?tf:'5m');loadDaily();loadRef().then(updFigs);loadThb();loadSpot();
 setInterval(()=>{if(!document.hidden)loadSpot()},10000);
 setInterval(()=>{if(!document.hidden)loadBars()},60000);
-setInterval(()=>{loadThb();loadRef()},15*60000);
+setInterval(()=>{loadThb();loadRef();loadDaily()},15*60000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){loadSpot();loadBars()}});
 }
 </script>
