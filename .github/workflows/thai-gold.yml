@@ -17,6 +17,7 @@ jobs:
       - uses: actions/checkout@v4
       - run: python3 scripts/fetch_th.py || echo 'thai price fetch failed'
       - run: python3 scripts/fetch_events.py
+      - run: python3 scripts/snapshot.py || echo 'snapshot failed'
       - name: Commit if changed
         run: |
           git config user.name "gold-bot"
