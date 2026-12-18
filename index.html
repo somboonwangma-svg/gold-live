@@ -121,7 +121,7 @@ footer a{color:var(--blue)}
 
 <div class="card">
 <h2>สถิติความแม่นยำ</h2>
-<p class="mute">ทดสอบสูตรสัญญาณเดียวกับด้านบนกับกราฟย้อนหลัง: ทุกครั้งที่เกิดสัญญาณซื้อหรือขาย ดูว่าราคาไปถึงเป้าที่ 1 หรือโดนตัดขาดทุนก่อน (ถ้าแท่งเดียวโดนทั้งคู่ นับเป็นขาดทุน) R คือกำไรเทียบกับความเสี่ยงต่อไม้</p>
+<p class="mute">ทดสอบสูตรสัญญาณเดียวกับด้านบนกับกราฟย้อนหลัง: ทุกครั้งที่เกิดสัญญาณซื้อหรือขายที่ไปทางเดียวกับเทรนด์ใหญ่ (EMA200) ดูว่าราคาไปถึงเป้าที่ 1 (2.25 ATR) หรือโดนตัดขาดทุน (1.5 ATR) ก่อน (ถ้าแท่งเดียวโดนทั้งคู่ นับเป็นขาดทุน) R คือกำไรเทียบกับความเสี่ยงต่อไม้</p>
 <div class="scroll"><table class="tbl"><thead><tr><th>ไทม์เฟรม</th><th>สัญญาณ</th><th>แม่น</th><th>รวม R</th><th>ต่อออนซ์</th></tr></thead><tbody id="btBody"><tr><td colspan="5" class="mute">กำลังทดสอบ…</td></tr></tbody></table></div>
 <p id="btSum"></p>
 <div class="row"><button id="btGo">ทดสอบใหม่</button></div>
@@ -166,11 +166,13 @@ function levels(H,L,c,look){const n=c.length,s=Math.max(2,n-look),piv=[];for(let
 function analyse(){
   const c=bars.map(b=>b.c),H=bars.map(b=>b.h),L=bars.map(b=>b.l),T=TF[tf];
   const tr=bars.map((b,i)=>i?Math.max(b.h-b.l,Math.abs(b.h-bars[i-1].c),Math.abs(b.l-bars[i-1].c)):b.h-b.l);
-  return{c,H,L,n:c.length,f:ema(c,T.f),s:ema(c,T.s),r:rsi(c),m:macd(c),lv:levels(H,L,c,80),atr:ema(tr,14)};
+  return{c,H,L,n:c.length,f:ema(c,T.f),s:ema(c,T.s),r:rsi(c),m:macd(c),lv:levels(H,L,c,80),atr:ema(tr,14),t:ema(c,200)};
 }
 function scoreAt(A,i){const p=A.c[i],f=A.f[i],s=A.s[i],r=A.r[i],h=A.m.h[i];if(f==null||s==null||r==null||h==null)return null;
   let sc=(p>f&&f>s?2:p<f&&f<s?-2:p>s?1:-1)+(r>70?-1:r<30?1:r>=50?.5:-.5)+(h>0?1:-1);return{sc,r}}
 const rawAct=x=>!x?'wait':x.sc>=2.5&&x.r<72?'buy':x.sc<=-2.5&&x.r>28?'sell':'wait';
+const trendOk=(A,i,a)=>{const t=A.t[i];if(t==null)return true;return a==='buy'?A.c[i]>t:a==='sell'?A.c[i]<t:true};
+const atrPlan=(p,at,a)=>{const d=a==='buy'?1:-1,sl=p-d*1.5*at;return{sl,tp1:p+d*2.25*at,tp2:p+d*4.5*at,rr:1.5}};
 function decide(A){
   const i=A.n-1,p=A.c[i],x=scoreAt(A,i);if(!x)return null;
   let act=rawAct(x),why=[],conf=Math.min(95,Math.round(45+Math.abs(x.sc)*10));
@@ -179,14 +181,11 @@ function decide(A){
   else if(x.sc<=-2.5)why.push('ราคาอยู่ใต้ EMA20 และ EMA50 โมเมนตัม MACD เป็นลบ');
   else why.push(x.sc>0?'ภาพรวมเอียงบวก แต่ยังไม่ครบเงื่อนไขซื้อ':x.sc<0?'ภาพรวมเอียงลบ แต่ยังไม่ครบเงื่อนไขขาย':'เส้นค่าเฉลี่ย RSI และ MACD ยังให้สัญญาณขัดกัน');
   if(x.r>70)why.push(`RSI ${fmt(x.r,1)} สูงเกิน 70 ไม่ควรไล่ซื้อ`);if(x.r<30)why.push(`RSI ${fmt(x.r,1)} ต่ำกว่า 30 ไม่ควรไล่ขาย`);
-  if(useD){if(act==='buy'&&dTrend==='down'){act='wait';why.push('แนวโน้มรายวันยังเป็นขาลง สวนเทรนด์ใหญ่ จึงให้รอ')}
-    else if(act==='sell'&&dTrend==='up'){act='wait';why.push('แนวโน้มรายวันยังเป็นขาขึ้น สวนเทรนด์ใหญ่ จึงให้รอ')}
-    else if(act!=='wait'){conf=Math.min(95,conf+10);why.push(`แนวโน้มรายวันเป็น${dTrend==='up'?'ขาขึ้น':dTrend==='down'?'ขาลง':'ไซด์เวย์'} สอดคล้องกัน`)}}
-  let plan=null;
-  if(act==='buy'){const sl=Math.min(A.lv.sup,p-1.5*at),risk=p-sl,tp1=Math.max(A.lv.res,p+risk),tp2=p+2*risk;plan={sl,tp1,tp2,rr:(tp1-p)/risk};
-    if(A.lv.res-p<risk*.8){act='wait';why.push(`แนวต้าน ${fmt(A.lv.res)} อยู่ใกล้เกินไป รอให้ผ่านก่อนค่อยซื้อ`);plan=null}}
-  if(act==='sell'){const sl=Math.max(A.lv.res,p+1.5*at),risk=sl-p,tp1=Math.min(A.lv.sup,p-risk),tp2=p-2*risk;plan={sl,tp1,tp2,rr:(p-tp1)/risk};
-    if(p-A.lv.sup<risk*.8){act='wait';why.push(`แนวรับ ${fmt(A.lv.sup)} อยู่ใกล้เกินไป รอให้หลุดก่อนค่อยขาย`);plan=null}}
+  if(act!=='wait'&&!trendOk(A,i,act)){why.push(`สวนเทรนด์ใหญ่ (ราคาอยู่${act==='buy'?'ใต้':'เหนือ'}เส้น EMA200 ที่ ${fmt(A.t[i])}) ทดสอบแล้วขาดทุนบ่อย จึงให้รอ`);act='wait'}
+  else if(act!=='wait'&&A.t[i]!=null){conf=Math.min(95,conf+10);why.push(`ไปทางเดียวกับเทรนด์ใหญ่ (EMA200 ${fmt(A.t[i])})`)}
+  if(act!=='wait'&&tf==='1m'){why.push('กราฟ 1 นาทีทดสอบย้อนหลังแล้วขาดทุน ใช้ดูจังหวะเข้าเท่านั้น ให้เข้าตามสัญญาณกราฟ 5 นาทีขึ้นไป');act='wait'}
+  if(useD&&act!=='wait')why.push(`แนวโน้มรายวัน: ${dTrend==='up'?'ขาขึ้น':dTrend==='down'?'ขาลง':'ไซด์เวย์'}`);
+  let plan=act==='wait'?null:atrPlan(p,at,act);
   if(act==='wait'){why.push(`รอซื้อเมื่อยืนเหนือ ${fmt(A.lv.res)} หรือรอขายเมื่อหลุด ${fmt(A.lv.sup)}`);conf=null}
   return{act,why,conf,plan,p};
 }
@@ -402,7 +401,8 @@ function calc(){
 }
 calc();
 
-function tradePlan(A,i,act){
+function tradePlan(A,i,act){if(A.t[i]==null||!trendOk(A,i,act))return null;const p=A.c[i],at=A.atr[i]||p*.002,x=atrPlan(p,at,act);return{sl:x.sl,tp:x.tp1}}
+function tradePlanOld(A,i,act){
   const p=A.c[i],at=A.atr[i]||p*.002,lv=levels(A.H.slice(0,i+1),A.L.slice(0,i+1),A.c.slice(0,i+1),80);
   if(act==='buy'){const sl=Math.min(lv.sup,p-1.5*at),r=p-sl,tp=Math.max(lv.res,p+r);if(lv.res-p<r*.8)return null;return{sl,tp}}
   const sl=Math.max(lv.res,p+1.5*at),r=sl-p,tp=Math.min(lv.sup,p-r);if(p-lv.sup<r*.8)return null;return{sl,tp};
@@ -424,10 +424,10 @@ function sumStats(tr){const w=tr.filter(t=>t.res==='win').length,n=tr.length,R=t
 const statRow=(name,s,extra='')=>`<tr><td>${name}</td><td>${s.n}</td><td>${s.n?fmt(s.wr,0)+'%':'–'}</td><td class="${s.R>=0?'u-t':'d-t'}">${s.n?(s.R>=0?'+':'')+fmt(s.R,1)+'R':'–'}</td><td class="${s.usd>=0?'u-t':'d-t'}">${s.n?(s.usd>=0?'+':'-')+'$'+fmt(Math.abs(s.usd),0):'–'}</td></tr>${extra}`;
 const bt={};
 function showBt(){
-  const rows=Object.keys(TF).filter(k=>bt[k]).map(k=>statRow(tfName[k]+` <small>(${bt[k].span})</small>`,sumStats(bt[k].tr))).join('');
+  const rows=Object.keys(TF).filter(k=>bt[k]).map(k=>statRow(tfName[k]+` <small>(${bt[k].span}${k==='1m'?' · ไม่ใช้เข้าเทรด':''})</small>`,sumStats(bt[k].tr))).join('');
   $('btBody').innerHTML=rows||'<tr><td colspan="5" class="mute">กำลังทดสอบ…</td></tr>';
-  const all=[].concat(...Object.values(bt).map(x=>x.tr));const s=sumStats(all);
-  $('btSum').textContent=all.length?`รวมทุกไทม์เฟรม ${s.n} สัญญาณ ถูก ${s.w} ผิด ${s.l} (แม่น ${fmt(s.wr,0)}%) · กำไรเฉลี่ย ${fmt(s.avgR,2)}R ต่อไม้ ${s.R>=0?'คือสูตรนี้ทำกำไรในอดีต':'คือสูตรนี้ขาดทุนในอดีต'}`:'';
+  const all=[].concat(...Object.keys(bt).filter(k=>k!=='1m').map(k=>bt[k].tr));const s=sumStats(all);
+  $('btSum').textContent=all.length?`รวมทุกไทม์เฟรม (ไม่นับ 1 นาที) ${s.n} สัญญาณ ถูก ${s.w} ผิด ${s.l} (แม่น ${fmt(s.wr,0)}%) · กำไรเฉลี่ย ${fmt(s.avgR,2)}R ต่อไม้ ${s.R>=0?'คือสูตรนี้ทำกำไรในอดีต':'คือสูตรนี้ขาดทุนในอดีต'}`:'';
 }
 function btSpan(bs){const d=(bs[bs.length-1].t-bs[0].t)/86400;return d<2?`${fmt(d*24,0)} ชม.`:d<60?`${fmt(d,0)} วัน`:`${fmt(d/30,0)} เดือน`}
 async function runBt(){
