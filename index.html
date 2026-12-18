@@ -173,6 +173,8 @@ function scoreAt(A,i){const p=A.c[i],f=A.f[i],s=A.s[i],r=A.r[i],h=A.m.h[i];if(f=
 const rawAct=x=>!x?'wait':x.sc>=2.5&&x.r<72?'buy':x.sc<=-2.5&&x.r>28?'sell':'wait';
 const trendOk=(A,i,a)=>{const t=A.t[i];if(t==null)return true;return a==='buy'?A.c[i]>t:a==='sell'?A.c[i]<t:true};
 const atrPlan=(p,at,a)=>{const d=a==='buy'?1:-1,sl=p-d*1.5*at;return{sl,tp1:p+d*2.25*at,tp2:p+d*4.5*at,rr:1.5}};
+function tb(x){try{if(!spot||!x)return '';const tl=thLive(),a=tl?tl.barSell:th?th.barSell:thbG?thbG*15.244*.965:0;return a?'฿'+fmt(Math.round(x*a/spot/50)*50,0):''}catch(e){return ''}}
+const wb=x=>{const b=tb(x);return b?`${fmt(x)} (${b})`:fmt(x)};
 function decide(A){
   const i=A.n-1,p=A.c[i],x=scoreAt(A,i);if(!x)return null;
   let act=rawAct(x),why=[],conf=Math.min(95,Math.round(45+Math.abs(x.sc)*10));
@@ -186,7 +188,7 @@ function decide(A){
   if(act!=='wait'&&tf==='1m'){why.push('กราฟ 1 นาทีทดสอบย้อนหลังแล้วขาดทุน ใช้ดูจังหวะเข้าเท่านั้น ให้เข้าตามสัญญาณกราฟ 5 นาทีขึ้นไป');act='wait'}
   if(useD&&act!=='wait')why.push(`แนวโน้มรายวัน: ${dTrend==='up'?'ขาขึ้น':dTrend==='down'?'ขาลง':'ไซด์เวย์'}`);
   let plan=act==='wait'?null:atrPlan(p,at,act);
-  if(act==='wait'){why.push(`รอซื้อเมื่อยืนเหนือ ${fmt(A.lv.res)} หรือรอขายเมื่อหลุด ${fmt(A.lv.sup)}`);conf=null}
+  if(act==='wait'){why.push(`รอซื้อเมื่อยืนเหนือ ${wb(A.lv.res)} หรือรอขายเมื่อหลุด ${wb(A.lv.sup)}`);conf=null}
   return{act,why,conf,plan,p};
 }
 function signals(A){
@@ -211,28 +213,28 @@ function render(){
   const D=decide(A);
   if(D){const nm={buy:'ซื้อ',sell:'ขาย',wait:'รอ'}[D.act];$('act').textContent=nm;$('act').className=D.act;
     $('conf').textContent=`กราฟ ${tfName[tf]} · ${S.v}`+(D.conf?` · ความมั่นใจ ${D.conf}%`:'');
-    $('plan').innerHTML=D.plan?[['จุดเข้า',D.p],['ตัดขาดทุน (SL)',D.plan.sl],['เป้าที่ 1',D.plan.tp1],['เป้าที่ 2',D.plan.tp2]].map(([a,b])=>`<div><small>${a}</small><b>${fmt(b)}</b></div>`).join('')+`<div><small>กำไร:ความเสี่ยง</small><b>1 : ${fmt(D.plan.rr,1)}</b></div>`:'';
+    $('plan').innerHTML=D.plan?[['จุดเข้า',D.p],['ตัดขาดทุน (SL)',D.plan.sl],['เป้าที่ 1',D.plan.tp1],['เป้าที่ 2',D.plan.tp2]].map(([a,b])=>`<div><small>${a}</small><b>${fmt(b)}</b>${tb(b)?`<small>${tb(b)}</small>`:''}</div>`).join('')+`<div><small>กำไร:ความเสี่ยง</small><b>1 : ${fmt(D.plan.rr,1)}</b></div>`:'';
     const hn=hotNews();if(hn)D.why.unshift(hn);
     $('why').innerHTML=D.why.map(w=>`<li>${w}</li>`).join('');
     const k=tf+':'+D.act;if(lastVerdict&&lastVerdict!==k&&lastVerdict.split(':')[0]===tf)notify(`สัญญาณ${nm}`,`${tfName[tf]} ที่ราคา ${fmt(D.p)}`+(D.plan?` · SL ${fmt(D.plan.sl)} · TP ${fmt(D.plan.tp1)}`:''));if(D.act!=='wait'&&lastVerdict!==k)logSignal(D);lastVerdict=k}
   $('sig').innerHTML=S.out.map(o=>`<div class="${o.c}"><small>${o.t}</small><b>${o.v}</b><small>${o.d}</small></div>`).join('');
   $('summary').textContent=S.sum;
   zones(A);
-  const W=svg.clientWidth||360,Hh=460,L=4,R=62,P1=[8,272],P2=[290,362],P3=[380,452];
+  const W=svg.clientWidth||360,Hh=460,L=4,R=tb(1000)?70:62,P1=[8,272],P2=[290,362],P3=[380,452];
   const show=Math.min(A.n,Math.max(30,Math.floor((W-L-R)/6))),st=A.n-show,step=(W-L-R)/show,X=i=>L+(i-st+.5)*step;
   const vis=[...A.H.slice(st),...A.L.slice(st),A.lv.sup,A.lv.res,...A.f.slice(st),...A.s.slice(st)].filter(v=>v!=null);
   let lo=Math.min(...vis),hi=Math.max(...vis);const pd=(hi-lo)*.05||1;lo-=pd;hi+=pd;
   const Y=v=>P1[1]-(v-lo)/(hi-lo)*(P1[1]-P1[0]);
   const path=(a,y)=>{let d='',pen=0;for(let i=st;i<A.n;i++){if(a[i]==null){pen=0;continue}d+=(pen?'L':'M')+X(i).toFixed(1)+','+y(a[i]).toFixed(1);pen=1}return d};
   let g='';
-  for(let k=0;k<=4;k++){const v=lo+(hi-lo)*k/4;g+=`<line x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${W-R+4}" y="${Y(v)+4}" font-size="11" fill="var(--mute)">${fmt(v,0)}</text>`}
+  for(let k=0;k<=4;k++){const v=lo+(hi-lo)*k/4;g+=`<line x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${W-R+4}" y="${Y(v)+4}" font-size="11" fill="var(--mute)">${fmt(v,0)}</text>${tb(v)?`<text x="${W-R+4}" y="${Y(v)+17}" font-size="10" fill="var(--gold2)">${tb(v)}</text>`:''}`}
   g+=`<line x1="${L}" x2="${W-R}" y1="${Y(A.lv.sup)}" y2="${Y(A.lv.sup)}" stroke="var(--up)" stroke-dasharray="5 4"/><line x1="${L}" x2="${W-R}" y1="${Y(A.lv.res)}" y2="${Y(A.lv.res)}" stroke="var(--dn)" stroke-dasharray="5 4"/>`;
   const bw=Math.max(1,step*.65);
   for(let i=st;i<A.n;i++){const b=bars[i],up=b.c>=b.o,col=up?'var(--up)':'var(--dn)';g+=`<line x1="${X(i)}" x2="${X(i)}" y1="${Y(b.h)}" y2="${Y(b.l)}" stroke="${col}"/><rect x="${X(i)-bw/2}" y="${Y(Math.max(b.o,b.c))}" width="${bw}" height="${Math.max(1,Math.abs(Y(b.o)-Y(b.c)))}" fill="${col}"/>`}
   {let prev=rawAct(scoreAt(A,st-1>=0?st-1:st));for(let i=st;i<A.n;i++){const a=rawAct(scoreAt(A,i));if(a!==prev&&a!=='wait'){const x=X(i),buy=a==='buy',y=buy?Y(bars[i].l)+6:Y(bars[i].h)-6,d=buy?1:-1;
     g+=`<path d="M${x},${y}l-6,${10*d}h12z" fill="${buy?'var(--up)':'var(--dn)'}"/><text x="${x}" y="${y+22*d+(buy?0:4)}" font-size="10" text-anchor="middle" fill="${buy?'var(--up)':'var(--dn)'}">${buy?'ซื้อ':'ขาย'}</text>`}prev=a}}
   g+=`<path d="${path(A.f,Y)}" fill="none" stroke="var(--blue)" stroke-width="1.4"/><path d="${path(A.s,Y)}" fill="none" stroke="var(--violet)" stroke-width="1.4"/>`;
-  const p=A.c[A.n-1];g+=`<line x1="${L}" x2="${W-R}" y1="${Y(p)}" y2="${Y(p)}" stroke="var(--gold2)" stroke-dasharray="2 2"/><rect x="${W-R+1}" y="${Y(p)-10}" width="${R-2}" height="20" rx="4" fill="var(--gold2)"/><text x="${W-R+4}" y="${Y(p)+4}" font-size="11" font-weight="700" fill="var(--bg)">${fmt(p,1)}</text>`;
+  const p=A.c[A.n-1];g+=`<line x1="${L}" x2="${W-R}" y1="${Y(p)}" y2="${Y(p)}" stroke="var(--gold2)" stroke-dasharray="2 2"/><rect x="${W-R+1}" y="${Y(p)-10}" width="${R-2}" height="${tb(p)?34:20}" rx="4" fill="var(--gold2)"/><text x="${W-R+4}" y="${Y(p)+4}" font-size="11" font-weight="700" fill="var(--bg)">${fmt(p,1)}</text>${tb(p)?`<text x="${W-R+4}" y="${Y(p)+18}" font-size="10.5" font-weight="700" fill="var(--bg)">${tb(p)}</text>`:''}`;
   const RY=v=>P2[1]-v/100*(P2[1]-P2[0]);
   g+=`<text x="${L}" y="${P2[0]-4}" font-size="11" fill="var(--mute)">RSI ${fmt(A.r[A.n-1],1)}</text><rect x="${L}" y="${RY(70)}" width="${W-L-R}" height="${RY(30)-RY(70)}" fill="var(--gold)" opacity=".12"/>`;
   [30,70].forEach(v=>g+=`<line x1="${L}" x2="${W-R}" y1="${RY(v)}" y2="${RY(v)}" stroke="var(--line)"/><text x="${W-R+4}" y="${RY(v)+4}" font-size="11" fill="var(--mute)">${v}</text>`);
@@ -246,7 +248,7 @@ function render(){
   g+=`<line id="cross" x1="0" x2="0" y1="${P1[0]}" y2="${P3[1]}" stroke="var(--mute)" stroke-dasharray="2 3" visibility="hidden"/>`;
   svg.setAttribute('viewBox',`0 0 ${W} ${Hh}`);svg.innerHTML=g;
   svg.onpointermove=svg.onpointerdown=e=>{const b=svg.getBoundingClientRect(),x=(e.clientX-b.left)*W/b.width;let i=Math.floor(st+(x-L)/step);i=Math.max(st,Math.min(A.n-1,i));const c=$('cross');c.setAttribute('x1',X(i));c.setAttribute('x2',X(i));c.setAttribute('visibility','visible');const k=bars[i];
-    $('tip').textContent=`${tlabel(k.t)} · เปิด ${fmt(k.o)} สูง ${fmt(k.h)} ต่ำ ${fmt(k.l)} ปิด ${fmt(k.c)} · RSI ${fmt(A.r[i],1)}`};
+    $('tip').textContent=`${tlabel(k.t)} · เปิด ${fmt(k.o)} สูง ${fmt(k.h)} ต่ำ ${fmt(k.l)} ปิด ${fmt(k.c)}${tb(k.c)?' ('+tb(k.c)+')':''} · RSI ${fmt(A.r[i],1)}`};
 }
 
 async function j(path){const r=await fetch(API+path,{cache:'no-store'});if(!r.ok)throw new Error(r.status);return r.json()}
