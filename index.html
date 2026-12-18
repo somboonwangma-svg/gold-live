@@ -95,7 +95,7 @@ footer a{color:var(--blue)}
 
 <div class="card">
 <h2>แผนราคาล่วงหน้า (วันนี้)</h2>
-<p class="mute">ระดับราคาที่ควรรอเข้าซื้อหรือขาย คำนวณจาก Pivot ของวันก่อน แนวรับแนวต้านบนกราฟ และความผันผวน (ATR) กรอบสีทองคือฝั่งที่ตรงกับแนวโน้มรายวัน ราคาบาทเทียบจากราคาประกาศสมาคมฯ ล่าสุด (ฝั่งซื้อใช้ราคาขายออก ฝั่งขายใช้ราคารับซื้อ) ปัดทีละ 50 บาท</p>
+<p class="mute">ระดับราคาที่ควรรอเข้าซื้อหรือขาย แอปทดสอบ 5 สูตร (Pivot, Fibonacci, Camarilla และกรอบแกว่งเฉลี่ย 2 แบบ) กับกราฟรายชั่วโมงย้อนหลัง 3 เดือนทุกครั้งที่เปิด แล้วเลือกสูตรที่ได้ผลดีที่สุดของแต่ละฝั่งมาใช้อัตโนมัติ กรอบสีทองคือฝั่งที่ตรงกับแนวโน้มรายวัน ราคาบาทเทียบจากราคาประกาศสมาคมฯ ล่าสุด (ฝั่งซื้อใช้ราคาขายออก ฝั่งขายใช้ราคารับซื้อ) ปัดทีละ 50 บาท</p>
 <div id="zones"><p class="mute">กำลังคำนวณ…</p></div>
 <div id="piv"></div>
 </div>
@@ -289,6 +289,31 @@ function prevDay(){
   const pts=(window._hist?.points||[]).map(p=>Array.isArray(p)?{d:p[0],c:+p[1],h:+p[2],l:+p[3]}:{d:p.d,c:+p.c,h:+(p.h??p.c),l:+(p.l??p.c)}).filter(p=>isFinite(p.c));
   if(!pts.length)return null;const t=new Date().toISOString().slice(0,10);let k=pts.length-1;if(String(pts[k].d).slice(0,10)===t&&k>0)k--;return pts[k];
 }
+let PM=null;
+const MN={classic:'Pivot S1/R1',fib:'Fibonacci 38.2%',cam:'Camarilla L3/H3',adr:'ครึ่งกรอบแกว่งเฉลี่ย',deep:'80% ของกรอบแกว่งเฉลี่ย'};
+function lvl(m,side,pd,O,adr){const P=(pd.h+pd.l+pd.c)/3,r=pd.h-pd.l,s=side==='b'?-1:1;
+  return m==='classic'?(side==='b'?2*P-pd.h:2*P-pd.l):m==='fib'?P+s*.382*r:m==='cam'?pd.c+s*r*1.1/4:m==='adr'?O+s*.5*adr:O+s*.8*adr}
+function groupDays(bs){const m=new Map();for(const b of bs){const k=new Date((b.t+7200)*1000).toISOString().slice(0,10);let d=m.get(k);if(!d){d={k,o:b.o,h:b.h,l:b.l,c:b.c,bars:[]};m.set(k,d)}d.h=Math.max(d.h,b.h);d.l=Math.min(d.l,b.l);d.c=b.c;d.bars.push(b)}return[...m.values()]}
+function dayCtx(D,i){if(i<15)return null;const adr=D.slice(i-14,i).reduce((s,d)=>s+d.h-d.l,0)/14,cl=D.slice(0,i).map(d=>d.c),e1=ema(cl,10),e2=ema(cl,20),n=cl.length-1;
+  const tr=e2[n]==null?'side':cl[n]>e1[n]&&e1[n]>e2[n]?'up':cl[n]<e1[n]&&e1[n]<e2[n]?'down':'side';return{pd:D[i-1],O:D[i].o,adr,tr}}
+function simDay(day,side,e,adr){const risk=.4*adr,sl=side==='b'?e-risk:e+risk,tp=side==='b'?e+1.5*risk:e-1.5*risk;let inn=false;
+  for(const b of day.bars){if(!inn){if(side==='b'?b.l<=e:b.h>=e)inn=true;else continue;if(side==='b'?b.l<=sl:b.h>=sl)return{t:1,R:-1}}else{if(side==='b'?b.l<=sl:b.h>=sl)return{t:1,R:-1}}if(side==='b'?b.h>=tp:b.l<=tp)return{t:1,R:1.5,w:1}}
+  return inn?{t:1,R:(side==='b'?day.c-e:e-day.c)/risk}:{t:0}}
+function fitPlan(bs){
+  const D=groupDays(bs);if(D.length<25)return null;const res={};
+  for(const side of['b','s'])for(const m of Object.keys(MN))for(const f of['all','trend']){let el=0,n=0,w=0,R=0;
+    for(let i=15;i<D.length-1;i++){const c=dayCtx(D,i);if(!c)continue;if(f==='trend'&&(side==='b'?c.tr==='down':c.tr==='up'))continue;
+      const e=lvl(m,side,c.pd,c.O,c.adr);if(side==='b'?e>=c.O:e<=c.O)continue;el++;const r=simDay(D[i],side,e,c.adr);if(r.t){n++;R+=r.R;if(r.w)w++}}
+    const k=side+m+f;res[k]={side,m,f,el,n,w,R,avg:n?R/n:0,touch:el?n/el:0}}
+  const best=side=>Object.values(res).filter(x=>x.side===side&&x.n>=10).sort((a,b)=>b.R/(b.n+10)-a.R/(a.n+10)||b.n-a.n)[0]||res[side+'classicall'];
+  const t=dayCtx(D,D.length-1);return{b:best('b'),s:best('s'),t,days:D.length-16,today:D[D.length-1]};
+}
+async function loadPlanModel(){try{const d=await j('chart?symbol=xau&range=3mo&interval=60m');const bs=(d.points||[]).filter(p=>p&&isFinite(p.c)&&isFinite(p.h)).map(p=>({t:p.t,o:+p.o,h:+p.h,l:+p.l,c:+p.c}));PM=fitPlan(bs);zKey='';render()}catch(e){}}
+function modelZone(side){if(!PM||!PM.t)return null;const x=PM[side],c=PM.t,e=lvl(x.m,side,c.pd,c.O,c.adr),risk=.4*c.adr,sl=side==='b'?e-risk:e+risk,tp=side==='b'?e+1.5*risk:e-1.5*risk;
+  const against=x.f==='trend'&&(side==='b'?c.tr==='down':c.tr==='up');const hit=side==='b'?PM.today.l<=e:PM.today.h>=e;
+  let how=`สูตรที่ได้ผลดีสุด ${PM.days} วันที่ผ่านมา: ${MN[x.m]}${x.f==='trend'?' + กรองตามแนวโน้ม':''} · ราคามาถึง ${fmt(x.touch*100,0)}% ของวัน · ถึงเป้า ${x.n?fmt(x.w/x.n*100,0):0}% (${x.w}/${x.n} ไม้) · เฉลี่ย ${x.avg>=0?'+':''}${fmt(x.avg,2)}R ต่อไม้`;
+  if(x.avg<=0)how+=' · สถิติยังไม่ได้เปรียบ ควรลดขนาดไม้หรือรอ';if(against)how+=' · วันนี้สวนแนวโน้ม ไม่แนะนำ';if(hit)how+=' · วันนี้ราคามาถึงระดับนี้แล้ว';
+  return{e,sl,tp,how}}
 let zKey='';
 function zones(A){
   const pd=prevDay(),p=A.c[A.n-1];
@@ -299,14 +324,17 @@ function zones(A){
   const buy=near([S1,A.lv.sup,P],v=>v<p)??p-1.5*at, sell=near([R1,A.lv.res,P],v=>v>p)??p+1.5*at;
   const bSL=Math.min(near([S2,S1,A.lv.sup],v=>v<buy-at*.3)??buy-1.5*at,buy-at), bTP=near([P,R1,A.lv.res,R2],v=>v>=buy+1.5*(buy-bSL))??buy+2*(buy-bSL);
   const sSL=Math.max(near([R2,R1,A.lv.res],v=>v>sell+at*.3)??sell+1.5*at,sell+at), sTP=near([P,S1,A.lv.sup,S2],v=>v<=sell-1.5*(sSL-sell))??sell-2*(sSL-sell);
-  const pref=dTrend==='up'?'b':dTrend==='down'?'s':'';
+  let bHow='ตั้งซื้อเมื่อราคาย่อลงมาถึง ถ้าหลุดจุดตัดขาดทุนให้ออก',sHow='ตั้งขายเมื่อราคาขึ้นไปถึง ถ้าทะลุจุดตัดขาดทุนให้ออก';
+  const mb=modelZone('b'),msz=modelZone('s');let buy2=buy,sell2=sell,bSL2=bSL,bTP2=bTP,sSL2=sSL,sTP2=sTP;
+  if(mb){buy2=mb.e;bSL2=mb.sl;bTP2=mb.tp;bHow=mb.how}if(msz){sell2=msz.e;sSL2=msz.sl;sTP2=msz.tp;sHow=msz.how}
+  const pref=PM?.t?(PM.t.tr==='up'?'b':PM.t.tr==='down'?'s':''):dTrend==='up'?'b':dTrend==='down'?'s':'';
   const tl=thLive();const anc=c=>tl?(c==='b'?tl.barSell:tl.barBuy):th?(c==='b'?th.barSell:th.barBuy):thbG?thbG*15.244*.965:null;
   const B=(c,x)=>{const a=anc(c);return a&&spot?'฿'+fmt(Math.round(a*x/spot/50)*50,0):''};
   const box=(c,t,px,sl,tp,how)=>`<div class="z ${c}${pref===c?' pref':''}"><h3>${t}</h3><div class="px">${fmt(px)}</div>${B(c,px)?`<div class="bt">ทองแท่งไทยประมาณ <b>${B(c,px)}</b></div>`:''}<dl><dt>ห่างราคาปัจจุบัน</dt><dd>${fmt(Math.abs(px-p))} ดอลลาร์${anc(c)&&spot?` (~฿${fmt(Math.round(anc(c)*Math.abs(px-p)/spot/50)*50,0)})`:''}</dd><dt>ตัดขาดทุน</dt><dd>${fmt(sl)} ${B(c,sl)?'· '+B(c,sl):''}</dd><dt>เป้ากำไร</dt><dd>${fmt(tp)} ${B(c,tp)?'· '+B(c,tp):''}</dd><dt>กำไร:ความเสี่ยง</dt><dd>1 : ${fmt(Math.abs(tp-px)/Math.abs(px-sl),1)}</dd></dl><div class="mute">${how}</div><div class="row"><button data-al="${c}" data-v="${px.toFixed(2)}">เตือนเมื่อถึงราคานี้</button></div></div>`;
-  const k=[buy,sell,bSL,sSL,bTP,sTP,pref,th?.barSell,thbG&&Math.round(thbG),spot&&Math.round(spot/2)].map(v=>typeof v==='number'?v.toFixed(1):v).join();
+  const k=[buy2,sell2,bSL2,sSL2,bTP2,sTP2,pref,PM&&PM.days,th?.barSell,thbG&&Math.round(thbG),spot&&Math.round(spot/2)].map(v=>typeof v==='number'?v.toFixed(1):v).join();
   if(k===zKey)return;zKey=k;
-  $('zones').innerHTML=box('b','รอซื้อที่',buy,bSL,bTP,'ตั้งซื้อเมื่อราคาย่อลงมาถึง ถ้าหลุดจุดตัดขาดทุนให้ออก')+box('s','รอขายที่',sell,sSL,sTP,'ตั้งขายเมื่อราคาขึ้นไปถึง ถ้าทะลุจุดตัดขาดทุนให้ออก');
-  $('piv').textContent=P?`Pivot วันก่อน (${String(pd.d).slice(0,10)}): R2 ${fmt(R2)} · R1 ${fmt(R1)} · P ${fmt(P)} · S1 ${fmt(S1)} · S2 ${fmt(S2)} · ATR ${tfName[tf]} ${fmt(at)}`:'ยังไม่มีข้อมูลวันก่อน ใช้แนวรับแนวต้านบนกราฟแทน';
+  $('zones').innerHTML=box('b','รอซื้อที่',buy2,bSL2,bTP2,bHow)+box('s','รอขายที่',sell2,sSL2,sTP2,sHow);
+  $('piv').textContent=P?`Pivot วันก่อน (${String(pd.d).slice(0,10)}): R2 ${fmt(R2)} · R1 ${fmt(R1)} · P ${fmt(P)} · S1 ${fmt(S1)} · S2 ${fmt(S2)} ${PM?.t?` · กรอบแกว่งเฉลี่ย 14 วัน ${fmt(PM.t.adr)} · แนวโน้มรายวัน ${PM.t.tr==='up'?'ขาขึ้น':PM.t.tr==='down'?'ขาลง':'ไซด์เวย์'}`:` · ATR ${tfName[tf]} ${fmt(at)}`}`:'ยังไม่มีข้อมูลวันก่อน ใช้แนวรับแนวต้านบนกราฟแทน';
   $('zones').querySelectorAll('button').forEach(b=>b.onclick=()=>{const v=+b.dataset.v;if(b.dataset.al==='b'){alerts.below=v;$('below').value=v}else{alerts.above=v;$('above').value=v}ls.set('alerts',alerts);b.textContent='ตั้งเตือนแล้ว ✓'});
 }
 function updFigs(){
@@ -430,6 +458,7 @@ $('jClear').onclick=()=>{journal=[];ls.set('journal',[]);showJournal()};
 showJournal();setTimeout(runBt,4000);
 
 setInterval(()=>{if(!document.hidden)loadSpot()},3000);
+loadPlanModel();setInterval(loadPlanModel,30*60e3);
 setInterval(()=>{if(!document.hidden)loadThb()},6000);
 setInterval(()=>{if(!document.hidden)loadBars()},30000);
 setInterval(()=>{loadThb();loadRef();loadDaily()},15*60000);
