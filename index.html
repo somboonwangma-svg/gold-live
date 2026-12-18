@@ -121,8 +121,8 @@ footer a{color:var(--blue)}
 
 <div class="card">
 <h2>สถิติความแม่นยำ</h2>
-<p class="mute">ทดสอบสูตรสัญญาณเดียวกับด้านบนกับกราฟย้อนหลัง: ทุกครั้งที่เกิดสัญญาณซื้อหรือขายที่ไปทางเดียวกับเทรนด์ใหญ่ (EMA200) ดูว่าราคาไปถึงเป้าที่ 1 (2.25 ATR) หรือโดนตัดขาดทุน (1.5 ATR) ก่อน (ถ้าแท่งเดียวโดนทั้งคู่ นับเป็นขาดทุน) R คือกำไรเทียบกับความเสี่ยงต่อไม้</p>
-<div class="scroll"><table class="tbl"><thead><tr><th>ไทม์เฟรม</th><th>สัญญาณ</th><th>แม่น</th><th>รวม R</th><th>ต่อออนซ์</th></tr></thead><tbody id="btBody"><tr><td colspan="5" class="mute">กำลังทดสอบ…</td></tr></tbody></table></div>
+<p class="mute">ทดสอบสูตรสัญญาณเดียวกับด้านบนกับกราฟย้อนหลัง: ทุกครั้งที่เกิดสัญญาณซื้อหรือขายที่ไปทางเดียวกับเทรนด์ใหญ่ (EMA200) ดูว่าราคาไปถึงเป้าที่ 1 (2.25 ATR) หรือโดนตัดขาดทุน (1.5 ATR) ก่อน (ถ้าแท่งเดียวโดนทั้งคู่ นับเป็นขาดทุน) R คือกำไรเทียบกับความเสี่ยงต่อไม้ · เงินบาทคิดต่อทองคำแท่ง 1 บาททองคำ ตามอัตราราคาทองไทยตอนนี้</p>
+<div class="scroll"><table class="tbl"><thead><tr><th>ไทม์เฟรม</th><th>สัญญาณ</th><th>แม่น</th><th>รวม R</th><th>ต่อออนซ์ / บาททอง</th></tr></thead><tbody id="btBody"><tr><td colspan="5" class="mute">กำลังทดสอบ…</td></tr></tbody></table></div>
 <p id="btSum"></p>
 <div class="row"><button id="btGo">ทดสอบใหม่</button></div>
 <h2 style="margin-top:16px">บันทึกสัญญาณจริง</h2>
@@ -426,13 +426,14 @@ function backtest(bs){
   return{tr,open};
 }
 function sumStats(tr){const w=tr.filter(t=>t.res==='win').length,n=tr.length,R=tr.reduce((s,t)=>s+t.R,0),usd=tr.reduce((s,t)=>s+t.usd,0);return{n,w,l:n-w,wr:n?w/n*100:0,avgR:n?R/n:0,R,usd}}
-const statRow=(name,s,extra='')=>`<tr><td>${name}</td><td>${s.n}</td><td>${s.n?fmt(s.wr,0)+'%':'–'}</td><td class="${s.R>=0?'u-t':'d-t'}">${s.n?(s.R>=0?'+':'')+fmt(s.R,1)+'R':'–'}</td><td class="${s.usd>=0?'u-t':'d-t'}">${s.n?(s.usd>=0?'+':'-')+'$'+fmt(Math.abs(s.usd),0):'–'}</td></tr>${extra}`;
+const bk=()=>{if(!spot)return 0;const tl=thLive();const a=tl?tl.barSell:th?th.barSell:thbG?thbG*15.244*.965:0;return a/spot};
+const statRow=(name,s,extra='')=>`<tr><td>${name}</td><td>${s.n}</td><td>${s.n?fmt(s.wr,0)+'%':'–'}</td><td class="${s.R>=0?'u-t':'d-t'}">${s.n?(s.R>=0?'+':'')+fmt(s.R,1)+'R':'–'}</td><td class="${s.usd>=0?'u-t':'d-t'}">${s.n?(s.usd>=0?'+':'-')+'$'+fmt(Math.abs(s.usd),0)+(bk()?`<br>${s.usd>=0?'+':'-'}฿${fmt(Math.abs(s.usd)*bk(),0)}`:''):'–'}</td></tr>${extra}`;
 const bt={};
 function showBt(){
   const rows=Object.keys(TF).filter(k=>bt[k]).map(k=>statRow(tfName[k]+` <small>(${bt[k].span}${k==='1m'?' · ไม่ใช้เข้าเทรด':''})</small>`,sumStats(bt[k].tr))).join('');
   $('btBody').innerHTML=rows||'<tr><td colspan="5" class="mute">กำลังทดสอบ…</td></tr>';
   const all=[].concat(...Object.keys(bt).filter(k=>k!=='1m').map(k=>bt[k].tr));const s=sumStats(all);
-  $('btSum').textContent=all.length?`รวมทุกไทม์เฟรม (ไม่นับ 1 นาที) ${s.n} สัญญาณ ถูก ${s.w} ผิด ${s.l} (แม่น ${fmt(s.wr,0)}%) · กำไรเฉลี่ย ${fmt(s.avgR,2)}R ต่อไม้ ${s.R>=0?'คือสูตรนี้ทำกำไรในอดีต':'คือสูตรนี้ขาดทุนในอดีต'}`:'';
+  $('btSum').textContent=all.length?`รวมทุกไทม์เฟรม (ไม่นับ 1 นาที) ${s.n} สัญญาณ ถูก ${s.w} ผิด ${s.l} (แม่น ${fmt(s.wr,0)}%) · กำไรเฉลี่ย ${fmt(s.avgR,2)}R ต่อไม้${bk()?` · รวม ${s.usd>=0?'+':'-'}฿${fmt(Math.abs(s.usd)*bk(),0)} ต่อทอง 1 บาท`:''} ${s.R>=0?'คือสูตรนี้ทำกำไรในอดีต':'คือสูตรนี้ขาดทุนในอดีต'}`:'';
 }
 function btSpan(bs){const d=(bs[bs.length-1].t-bs[0].t)/86400;return d<2?`${fmt(d*24,0)} ชม.`:d<60?`${fmt(d,0)} วัน`:`${fmt(d/30,0)} เดือน`}
 async function runBt(){
@@ -460,7 +461,7 @@ function showJournal(){
   $('jBody').innerHTML=journal.slice(-15).reverse().map(t=>`<tr><td>${new Date(t.t).toLocaleString('th-TH',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}</td><td>${tfName[t.tf]||t.tf}</td><td class="${t.act==='buy'?'u-t':'d-t'}">${t.act==='buy'?'ซื้อ':'ขาย'} ${fmt(t.e)}</td><td>${t.res==='open'?'รอผล':t.res==='win'?'<span class="u-t">ถึงเป้า</span>':'<span class="d-t">ตัดขาดทุน</span>'}</td></tr>`).join('');
 }
 $('jClear').onclick=()=>{journal=[];ls.set('journal',[]);showJournal()};
-showJournal();setTimeout(runBt,4000);
+showJournal();setTimeout(runBt,4000);setTimeout(showBt,20000);
 
 setInterval(()=>{if(!document.hidden)loadSpot()},3000);
 loadPlanModel();setInterval(loadPlanModel,30*60e3);
