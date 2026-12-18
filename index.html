@@ -95,7 +95,7 @@ footer a{color:var(--blue)}
 
 <div class="card">
 <h2>แผนราคาล่วงหน้า (วันนี้)</h2>
-<p class="mute">ระดับราคาที่ควรรอเข้าซื้อหรือขาย แอปทดสอบ 5 สูตร (Pivot, Fibonacci, Camarilla และกรอบแกว่งเฉลี่ย 2 แบบ) กับกราฟรายชั่วโมงย้อนหลัง 3 เดือนทุกครั้งที่เปิด แล้วเลือกสูตรที่ได้ผลดีที่สุดของแต่ละฝั่งมาใช้อัตโนมัติ กรอบสีทองคือฝั่งที่ตรงกับแนวโน้มรายวัน ราคาบาทเทียบจากราคาประกาศสมาคมฯ ล่าสุด (ฝั่งซื้อใช้ราคาขายออก ฝั่งขายใช้ราคารับซื้อ) ปัดทีละ 50 บาท</p>
+<p class="mute">ระดับราคาที่ควรรอเข้าซื้อหรือขาย ใช้สูตรเบรกเอาต์: ซื้อเมื่อราคาทะลุราคาสูงสุดของเมื่อวาน ขายเมื่อหลุดราคาต่ำสุดของเมื่อวาน เฉพาะฝั่งที่ไม่สวนแนวโน้มรายวัน ตัดขาดทุนครึ่งหนึ่งของกรอบแกว่งเฉลี่ย 14 วัน เป้ากำไร 2 เท่าของความเสี่ยง (สูตรนี้ชนะการทดสอบกับข้อมูลจริง ส่วนสูตรรอรับที่แนวรับ/แนวต้านขาดทุน) กรอบสีทองคือฝั่งที่ตรงกับแนวโน้มรายวัน ราคาบาทเทียบจากราคาประกาศสมาคมฯ ล่าสุด (ฝั่งซื้อใช้ราคาขายออก ฝั่งขายใช้ราคารับซื้อ) ปัดทีละ 50 บาท</p>
 <div id="zones"><p class="mute">กำลังคำนวณ…</p></div>
 <div id="piv"></div>
 </div>
@@ -124,6 +124,10 @@ footer a{color:var(--blue)}
 <p class="mute">ทดสอบสูตรสัญญาณเดียวกับด้านบนกับกราฟย้อนหลัง: ทุกครั้งที่เกิดสัญญาณซื้อหรือขายที่ไปทางเดียวกับเทรนด์ใหญ่ (EMA200) ดูว่าราคาไปถึงเป้าที่ 1 (2.25 ATR) หรือโดนตัดขาดทุน (1.5 ATR) ก่อน (ถ้าแท่งเดียวโดนทั้งคู่ นับเป็นขาดทุน) R คือกำไรเทียบกับความเสี่ยงต่อไม้ · เงินบาทคิดต่อทองคำแท่ง 1 บาททองคำ ตามอัตราราคาทองไทยตอนนี้</p>
 <div class="scroll"><table class="tbl"><thead><tr><th>ไทม์เฟรม</th><th>สัญญาณ</th><th>แม่น</th><th>รวม R</th><th>ต่อออนซ์ / บาททอง</th></tr></thead><tbody id="btBody"><tr><td colspan="5" class="mute">กำลังทดสอบ…</td></tr></tbody></table></div>
 <p id="btSum"></p>
+<h2 style="margin-top:16px">แผนราคาล่วงหน้า</h2>
+<p class="mute">ทดสอบสูตรเบรกเอาต์ด้านบนกับกราฟรายชั่วโมง 3 เดือน (กฎตายตัว ไม่ได้เลือกสูตรจากผลย้อนหลัง) ถ้าวันนั้นราคาไม่ทะลุก็ไม่นับ ถ้าแท่งเดียวโดนทั้งจุดเข้าและจุดตัดขาดทุน นับเป็นขาดทุน ถ้าถึงแต่ไม่โดนเป้าหรือจุดตัดขาดทุน ปิดที่ราคาปิดของวัน</p>
+<div class="scroll"><table class="tbl"><thead><tr><th>ฝั่ง</th><th>ไม้</th><th>แม่น</th><th>รวม R</th><th>ต่อออนซ์ / บาททอง</th></tr></thead><tbody id="plBody"><tr><td colspan="5" class="mute">กำลังทดสอบ…</td></tr></tbody></table></div>
+<p id="plSum"></p>
 <div class="row"><button id="btGo">ทดสอบใหม่</button></div>
 <h2 style="margin-top:16px">บันทึกสัญญาณจริง</h2>
 <p class="mute" id="jSum"></p>
@@ -300,26 +304,23 @@ function dayCtx(D,i){if(i<15)return null;const adr=D.slice(i-14,i).reduce((s,d)=
 function simDay(day,side,e,adr){const risk=.4*adr,sl=side==='b'?e-risk:e+risk,tp=side==='b'?e+1.5*risk:e-1.5*risk;let inn=false;
   for(const b of day.bars){if(!inn){if(side==='b'?b.l<=e:b.h>=e)inn=true;else continue;if(side==='b'?b.l<=sl:b.h>=sl)return{t:1,R:-1}}else{if(side==='b'?b.l<=sl:b.h>=sl)return{t:1,R:-1}}if(side==='b'?b.h>=tp:b.l<=tp)return{t:1,R:1.5,w:1}}
   return inn?{t:1,R:(side==='b'?day.c-e:e-day.c)/risk}:{t:0}}
+function brkDay(day,side,e,adr){const d=side==='b'?1:-1,risk=.5*adr,sl=e-d*risk,tp=e+d*2*risk;let inn=false;
+  for(const b of day.bars){if(!inn){if(d>0?b.h>=e:b.l<=e)inn=true;else continue;if(d>0?b.l<=sl:b.h>=sl)return{R:-1,usd:-risk}}else if(d>0?b.l<=sl:b.h>=sl)return{R:-1,usd:-risk}
+    if(d>0?b.h>=tp:b.l<=tp)return{R:2,usd:2*risk,w:1}}
+  return inn?{R:d*(day.c-e)/risk,usd:d*(day.c-e)}:null}
 function fitPlan(bs){
-  const D=groupDays(bs);if(D.length<25)return null;const res={};
-  for(const side of['b','s'])for(const m of Object.keys(MN))for(const f of['all','trend']){let el=0,n=0,w=0,R=0;
-    for(let i=15;i<D.length-1;i++){const c=dayCtx(D,i);if(!c)continue;if(f==='trend'&&(side==='b'?c.tr==='down':c.tr==='up'))continue;
-      const e=lvl(m,side,c.pd,c.O,c.adr);if(side==='b'?e>=c.O:e<=c.O)continue;el++;const r=simDay(D[i],side,e,c.adr);if(r.t){n++;R+=r.R;if(r.w)w++}}
-    const k=side+m+f;res[k]={side,m,f,el,n,w,R,avg:n?R/n:0,touch:el?n/el:0}}
-  const best=side=>Object.values(res).filter(x=>x.side===side&&x.n>=10).sort((a,b)=>b.R/(b.n+10)-a.R/(a.n+10)||b.n-a.n)[0]||res[side+'classicall'];
-  const t=dayCtx(D,D.length-1);return{res,b:best('b'),s:best('s'),t,days:D.length-16,today:D[D.length-1]};
+  const D=groupDays(bs);if(D.length<25)return null;const tr={b:[],s:[]},el={b:0,s:0};
+  for(let i=15;i<D.length-1;i++){const c=dayCtx(D,i);if(!c)continue;
+    for(const side of['b','s']){if(side==='b'?c.tr==='down':c.tr==='up')continue;const e=side==='b'?c.pd.h:c.pd.l;if(side==='b'?c.O>=e:c.O<=e)continue;el[side]++;
+      const r=brkDay(D[i],side,e,c.adr);if(r)tr[side].push({...r,res:r.R>0?'win':'loss'})}}
+  const t=dayCtx(D,D.length-1);return{tr,el,t,days:D.length-16,today:D[D.length-1]};
 }
-async function loadPlanModel(){try{const d=await j('chart?symbol=xau&range=3mo&interval=60m');const bs=(d.points||[]).filter(p=>p&&isFinite(p.c)&&isFinite(p.h)).map(p=>({t:p.t,o:+p.o,h:+p.h,l:+p.l,c:+p.c}));PM=fitPlan(bs);zKey='';render()}catch(e){}}
-function modelZone(side,p){if(!PM||!PM.t||!p)return null;const c=PM.t,d=side==='b'?1:-1,gap=.1*c.adr;
-  const cands=Object.values(PM.res).filter(x=>x.side===side&&x.n>=10).map(x=>({...x,e:lvl(x.m,side,c.pd,c.O,c.adr),sc:x.R/(x.n+10)}))
-    .filter(x=>d>0?x.e<p-gap:x.e>p+gap).sort((a,b)=>b.sc-a.sc||Math.abs(a.e-p)-Math.abs(b.e-p));
-  let x=cands[0],e,how;
-  if(x){e=x.e;how=`สูตร ${MN[x.m]}${x.f==='trend'?' + กรองตามแนวโน้ม':''} (ดีที่สุดในสูตรที่ยังอยู่${d>0?'ต่ำ':'สูง'}กว่าราคาตอนนี้) · ${PM.days} วันที่ผ่านมา ราคามาถึง ${fmt(x.touch*100,0)}% ของวัน · ถึงเป้า ${x.n?fmt(x.w/x.n*100,0):0}% (${x.w}/${x.n} ไม้) · เฉลี่ย ${x.avg>=0?'+':''}${fmt(x.avg,2)}R ต่อไม้`;
-    if(x.avg<=0)how+=' · สถิติยังไม่ได้เปรียบ ควรลดขนาดไม้หรือรอ';
-    if(x.f==='trend'&&(d>0?c.tr==='down':c.tr==='up'))how+=' · วันนี้สวนแนวโน้ม ไม่แนะนำ'}
-  else{e=p-d*.5*c.adr;how=`ราคาวิ่งผ่านระดับของทุกสูตรไปแล้ววันนี้ ใช้ระยะครึ่งกรอบแกว่งเฉลี่ยจากราคาปัจจุบันแทน (ยังไม่มีสถิติรองรับ)`}
-  if(d>0&&c.tr==='down'||d<0&&c.tr==='up')how+=` · แนวโน้มรายวันเป็น${c.tr==='down'?'ขาลง':'ขาขึ้น'} ฝั่งนี้สวนเทรนด์`;
-  const risk=.4*c.adr;return{e,sl:e-d*risk,tp:e+d*1.5*risk,how}}
+async function loadPlanModel(){try{const d=await j('chart?symbol=xau&range=3mo&interval=60m');const bs=(d.points||[]).filter(p=>p&&isFinite(p.c)&&isFinite(p.h)).map(p=>({t:p.t,o:+p.o,h:+p.h,l:+p.l,c:+p.c}));PM=fitPlan(bs);zKey='';render();try{showPlanStats()}catch(e){}}catch(e){}}
+function modelZone(side,p){if(!PM||!PM.t||!p)return null;const c=PM.t,d=side==='b'?1:-1,e=side==='b'?c.pd.h:c.pd.l,risk=.5*c.adr;
+  const st=sumStats(PM.tr[side]);let how=`${side==='b'?'ตั้งซื้อเมื่อราคาทะลุขึ้นเหนือราคาสูงสุดของเมื่อวาน':'ตั้งขายเมื่อราคาหลุดลงใต้ราคาต่ำสุดของเมื่อวาน'} · ${PM.days} วันที่ผ่านมา เกิดสัญญาณ ${st.n} ครั้ง กำไร ${st.w} ครั้ง (${fmt(st.wr,0)}%) · เฉลี่ย ${st.avgR>=0?'+':''}${fmt(st.avgR,2)}R ต่อไม้`;
+  if(d>0?c.tr==='down':c.tr==='up')how+=` · <b>วันนี้ไม่แนะนำ</b> แนวโน้มรายวันเป็น${c.tr==='down'?'ขาลง':'ขาขึ้น'} สวนทางกัน (ในการทดสอบจะข้ามวันแบบนี้)`;
+  else if(d>0?PM.today.h>=e:PM.today.l<=e)how+=` · วันนี้ราคา${d>0?'ทะลุขึ้น':'หลุดลง'}ไปแล้ว${Math.abs(p-e)<.3*c.adr?' ยังเข้าได้ถ้าใกล้จุดเข้า':' ห่างจุดเข้ามากแล้ว ไม่ควรไล่'}`;
+  return{e,sl:e-d*risk,tp:e+d*2*risk,how}}
 let zKey='';
 function zones(A){
   const pd=prevDay(),p=A.c[A.n-1];
@@ -339,9 +340,9 @@ function zones(A){
   const box=(c,t,px,sl,tp,how)=>`<div class="z ${c}${pref===c?' pref':''}"><h3>${t}</h3><div class="px">${fmt(px)}</div>${B(c,px)?`<div class="bt">ทองแท่งไทยประมาณ <b>${B(c,px)}</b></div>`:''}<dl><dt>ห่างราคาปัจจุบัน</dt><dd>${fmt(Math.abs(px-p))} ดอลลาร์${anc(c)&&spot?` (~฿${fmt(Math.round(anc(c)*Math.abs(px-p)/spot/50)*50,0)})`:''}</dd><dt>ตัดขาดทุน</dt><dd>${fmt(sl)} ${B(c,sl)?'· '+B(c,sl):''}</dd><dt>เป้ากำไร</dt><dd>${fmt(tp)} ${B(c,tp)?'· '+B(c,tp):''}</dd><dt>กำไร:ความเสี่ยง</dt><dd>1 : ${fmt(Math.abs(tp-px)/Math.abs(px-sl),1)}</dd></dl><div class="mute">${how}</div><div class="row"><button data-al="${c}" data-v="${px.toFixed(2)}">เตือนเมื่อถึงราคานี้</button></div></div>`;
   const k=[buy2,sell2,bSL2,sSL2,bTP2,sTP2,pref,PM&&PM.days,th?.barSell,thbG&&Math.round(thbG),spot&&Math.round(spot/2)].map(v=>typeof v==='number'?v.toFixed(1):v).join();
   if(k===zKey)return;zKey=k;
-  $('zones').innerHTML=box('b','รอซื้อที่',buy2,bSL2,bTP2,bHow)+box('s','รอขายที่',sell2,sSL2,sTP2,sHow);
+  $('zones').innerHTML=box('b',mb?'ซื้อเมื่อทะลุขึ้น':'รอซื้อที่',buy2,bSL2,bTP2,bHow)+box('s',msz?'ขายเมื่อหลุดลง':'รอขายที่',sell2,sSL2,sTP2,sHow);
   $('piv').textContent=P?`Pivot วันก่อน (${String(pd.d).slice(0,10)}): R2 ${fmt(R2)} · R1 ${fmt(R1)} · P ${fmt(P)} · S1 ${fmt(S1)} · S2 ${fmt(S2)} ${PM?.t?` · กรอบแกว่งเฉลี่ย 14 วัน ${fmt(PM.t.adr)} · แนวโน้มรายวัน ${PM.t.tr==='up'?'ขาขึ้น':PM.t.tr==='down'?'ขาลง':'ไซด์เวย์'}`:` · ATR ${tfName[tf]} ${fmt(at)}`}`:'ยังไม่มีข้อมูลวันก่อน ใช้แนวรับแนวต้านบนกราฟแทน';
-  $('zones').querySelectorAll('button').forEach(b=>b.onclick=()=>{const v=+b.dataset.v;if(b.dataset.al==='b'){alerts.below=v;$('below').value=v}else{alerts.above=v;$('above').value=v}ls.set('alerts',alerts);b.textContent='ตั้งเตือนแล้ว ✓'});
+  $('zones').querySelectorAll('button').forEach(b=>b.onclick=()=>{const v=+b.dataset.v;if((b.dataset.al==='b')===!!PM){alerts.above=v;$('above').value=v}else{alerts.below=v;$('below').value=v}ls.set('alerts',alerts);b.textContent='ตั้งเตือนแล้ว ✓'});
 }
 function updFigs(){
   let h='';
@@ -431,7 +432,11 @@ function sumStats(tr){const w=tr.filter(t=>t.res==='win').length,n=tr.length,R=t
 const bk=()=>{if(!spot)return 0;const tl=thLive();const a=tl?tl.barSell:th?th.barSell:thbG?thbG*15.244*.965:0;return a/spot};
 const statRow=(name,s,extra='')=>`<tr><td>${name}</td><td>${s.n}</td><td>${s.n?fmt(s.wr,0)+'%':'–'}</td><td class="${s.R>=0?'u-t':'d-t'}">${s.n?(s.R>=0?'+':'')+fmt(s.R,1)+'R':'–'}</td><td class="${s.usd>=0?'u-t':'d-t'}">${s.n?(s.usd>=0?'+':'-')+'$'+fmt(Math.abs(s.usd),0)+(bk()?`<br>${s.usd>=0?'+':'-'}฿${fmt(Math.abs(s.usd)*bk(),0)}`:''):'–'}</td></tr>${extra}`;
 const bt={};
-function showBt(){
+function showPlanStats(){if(!PM||!PM.tr)return;
+  const b=sumStats(PM.tr.b),s2=sumStats(PM.tr.s),all=sumStats([...PM.tr.b,...PM.tr.s]);
+  $('plBody').innerHTML=statRow(`ซื้อเมื่อทะลุขึ้น <small>(${PM.days} วัน)</small>`,b)+statRow(`ขายเมื่อหลุดลง <small>(${PM.days} วัน)</small>`,s2)+statRow('<b>รวม</b>',all);
+  $('plSum').textContent=all.n?`แผนราคาล่วงหน้า ${all.n} ไม้ กำไร ${all.w} ขาดทุน ${all.l} (${fmt(all.wr,0)}%) · เฉลี่ย ${all.avgR>=0?'+':''}${fmt(all.avgR,2)}R ต่อไม้ ${all.R>=0?'คือได้กำไรในอดีต':'คือขาดทุนในอดีต'}${b.R<0&&s2.R>0?' · ฝั่งขายได้ผลดีกว่าฝั่งซื้อ':s2.R<0&&b.R>0?' · ฝั่งซื้อได้ผลดีกว่าฝั่งขาย':''}`:'ข้อมูลยังไม่พอ'}
+function showBt(){showPlanStats();
   const rows=Object.keys(TF).filter(k=>bt[k]).map(k=>statRow(tfName[k]+` <small>(${bt[k].span}${k==='1m'?' · ไม่ใช้เข้าเทรด':''})</small>`,sumStats(bt[k].tr))).join('');
   $('btBody').innerHTML=rows||'<tr><td colspan="5" class="mute">กำลังทดสอบ…</td></tr>';
   const all=[].concat(...Object.keys(bt).filter(k=>k!=='1m').map(k=>bt[k].tr));const s=sumStats(all);
