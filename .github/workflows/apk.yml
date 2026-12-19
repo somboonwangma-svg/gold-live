@@ -1,0 +1,52 @@
+name: Build Android APK
+on:
+  push:
+    branches: [main]
+    paths: ["index.html", "icon-512.png", ".github/workflows/apk.yml"]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: apk
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - name: Create Capacitor project
+        run: |
+          mkdir -p app/www && cd app
+          npm init -y >/dev/null
+          npm i @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 @capacitor/local-notifications@6
+          cp ../index.html ../manifest.json ../icon-192.png ../icon-512.png www/
+          echo '{"appId":"com.goldlive.thongsod","appName":"ทองสด","webDir":"www","android":{"allowMixedContent":false}}' > capacitor.config.json
+          npx cap add android
+          npx cap sync android
+      - name: App icons
+        run: |
+          cd app/android/app/src/main/res
+          for d in mdpi:48 hdpi:72 xhdpi:96 xxhdpi:144 xxxhdpi:192; do
+            n=${d%%:*}; s=${d##*:}
+            convert ../../../../../../icon-512.png -resize ${s}x${s} mipmap-$n/ic_launcher.png
+            cp mipmap-$n/ic_launcher.png mipmap-$n/ic_launcher_round.png
+            [ -f mipmap-$n/ic_launcher_foreground.png ] && convert ../../../../../../icon-512.png -resize $((s*2))x$((s*2)) -gravity center -background '#e2b53a' -extent $((s*9/4))x$((s*9/4)) mipmap-$n/ic_launcher_foreground.png || true
+          done
+          rm -rf mipmap-anydpi-v26
+      - name: Build debug APK
+        run: |
+          cd app/android
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon -q
+          cp app/build/outputs/apk/debug/app-debug.apk ../../gold-live.apk
+      - name: Publish to release "apk"
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: apk
+          name: ทองสด Android APK
+          body: "ไฟล์ติดตั้งแอปทองสดสำหรับ Android สร้างอัตโนมัติจากโค้ดล่าสุด"
+          files: gold-live.apk
+          make_latest: true

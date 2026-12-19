@@ -47,6 +47,11 @@ h1{font-size:20px;margin:0}
 .tbl{width:100%;border-collapse:collapse;font-size:15px}.tbl th,.tbl td{text-align:start;padding:6px 4px;border-top:1px solid var(--line)}.tbl th{font-size:13px;color:var(--mute);font-weight:400}.tbl small{color:var(--mute)}
 .u-t{color:var(--up)}.d-t{color:var(--dn)}
 .scroll{overflow-x:auto}
+#nav{position:fixed;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(4,1fr);background:var(--panel);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);z-index:9}
+#nav button{border:0;border-radius:0;background:none;display:flex;flex-direction:column;align-items:center;gap:0;font-size:15px;min-height:56px;padding:6px 2px;color:var(--mute)}
+#nav button b{font-size:19px;font-weight:400;line-height:1.2}#nav button.on{color:var(--ink);font-weight:700;box-shadow:inset 0 3px 0 var(--gold)}
+body[data-cur=stats] #figs,body[data-cur=news] #figs,body:not([data-cur=chart]) #chg{display:none}
+body{padding-bottom:calc(64px + env(safe-area-inset-bottom))}[data-tab].hid{display:none!important}
 #piv{font-size:14px;color:var(--mute);margin-top:8px}
 #call .note{font-size:13px;opacity:.7;margin-top:6px}
 main{padding:0 12px 40px}
@@ -78,15 +83,15 @@ footer a{color:var(--blue)}
 <div id="price">–</div>
 <div id="chg">XAU/USD ต่อออนซ์</div>
 <div class="figs" id="figs"></div>
-<div id="call"><div class="act"><span id="act" class="wait">…</span><span id="conf">กำลังอ่านกราฟ</span></div>
+<div id="call" data-tab="chart"><div class="act"><span id="act" class="wait">…</span><span id="conf">กำลังอ่านกราฟ</span></div>
 <div id="plan"></div><ul id="why"></ul>
 <div class="note">คำแนะนำคำนวณจากกราฟอัตโนมัติ ไม่ใช่คำแนะนำการลงทุน ควรตั้งจุดตัดขาดทุนทุกครั้ง</div></div>
 </div></header>
 <main><div class="w">
-<div class="tabs" id="tabs">
+<div class="tabs" id="tabs" data-tab="chart">
 <button data-k="1m" class="on">1 นาที</button><button data-k="5m">5 นาที</button><button data-k="15m">15 นาที</button><button data-k="1h">1 ชั่วโมง</button><button data-k="1d">รายวัน</button><button data-k="1wk">รายสัปดาห์</button>
 </div>
-<div class="card">
+<div class="card" data-tab="chart">
 <div class="row" style="margin:0 0 6px;justify-content:flex-end"><button id="plTog" aria-pressed="false">แสดงเส้นราคาซื้อ/ขาย</button></div>
 <svg id="chart" role="img" aria-label="กราฟแท่งเทียนราคาทองพร้อม RSI และ MACD"></svg>
 <div id="tip">กดปุ่มด้านบนเพื่อแสดงเส้นราคาซื้อ (ซ เขียว) / ขาย (ข แดง) ตามแผน ป้ายราคาอยู่ที่แกนขวา ถ้าอยู่นอกกราฟจะมีลูกศรบอก · แตะกราฟเพื่อดูราคาแต่ละแท่ง · ลูกศรเขียว/แดง จุดที่เคยเกิดสัญญาณซื้อ/ขายตามสูตร (เฉพาะที่ไปทางเดียวกับเทรนด์ใหญ่) · เส้นน้ำเงิน EMA20 · ม่วง EMA50 · เขียวประ แนวรับ · แดงประ แนวต้าน</div>
@@ -94,20 +99,20 @@ footer a{color:var(--blue)}
 <p id="summary"></p>
 </div>
 
-<div class="card">
+<div class="card" data-tab="plan">
 <h2>แผนราคาล่วงหน้า (วันนี้)</h2>
 <p class="mute">ระดับราคาที่ควรรอเข้าซื้อหรือขาย ใช้สูตรเบรกเอาต์: ซื้อเมื่อราคาทะลุราคาสูงสุดของเมื่อวาน ขายเมื่อหลุดราคาต่ำสุดของเมื่อวาน เฉพาะฝั่งที่ไม่สวนแนวโน้มรายวัน ตัดขาดทุนครึ่งหนึ่งของกรอบแกว่งเฉลี่ย 14 วัน เป้ากำไร 2 เท่าของความเสี่ยง (สูตรนี้ชนะการทดสอบกับข้อมูลจริง ส่วนสูตรรอรับที่แนวรับ/แนวต้านขาดทุน) กรอบสีทองคือฝั่งที่ตรงกับแนวโน้มรายวัน ราคาบาทเทียบจากราคาประกาศสมาคมฯ ล่าสุด (ฝั่งซื้อใช้ราคาขายออก ฝั่งขายใช้ราคารับซื้อ) ปัดทีละ 50 บาท</p>
 <div id="zones"><p class="mute">กำลังคำนวณ…</p></div>
 <div id="piv"></div>
 </div>
 
-<div class="card">
+<div class="card" data-tab="news">
 <h2>ข่าวเศรษฐกิจสหรัฐฯ สัปดาห์นี้</h2>
 <p class="mute">ข่าวที่มักทำให้ราคาทองเหวี่ยงแรง แสดงเป็นเวลาไทย สีแดงคือข่าวแรง แอปจะเตือนก่อนข่าวแรงออก 15 นาที</p>
 <ul id="news"><li class="mute">กำลังโหลด…</li></ul>
 </div>
 
-<div class="card" id="calc">
+<div class="card" id="calc" data-tab="plan">
 <h2>คิดกำไรขาดทุน (รวมส่วนต่างร้านทอง)</h2>
 <div class="grid">
 <label>ประเภท<select id="cType"><option value="bar">ทองคำแท่ง</option><option value="orn">ทองรูปพรรณ</option></select></label>
@@ -120,7 +125,7 @@ footer a{color:var(--blue)}
 <p class="mute" id="cnote"></p>
 </div>
 
-<div class="card">
+<div class="card" data-tab="stats">
 <h2>สถิติความแม่นยำ</h2>
 <p class="mute">ทดสอบสูตรสัญญาณเดียวกับด้านบนกับกราฟย้อนหลัง: ทุกครั้งที่เกิดสัญญาณซื้อหรือขายที่ไปทางเดียวกับเทรนด์ใหญ่ (EMA200) ดูว่าราคาไปถึงเป้าที่ 1 (2.25 ATR) หรือโดนตัดขาดทุน (1.5 ATR) ก่อน (ถ้าแท่งเดียวโดนทั้งคู่ นับเป็นขาดทุน) R คือกำไรเทียบกับความเสี่ยงต่อไม้ · เงินบาทคิดต่อทองคำแท่ง 1 บาททองคำ ตามอัตราราคาทองไทยตอนนี้</p>
 <div class="scroll"><table class="tbl"><thead><tr><th>ไทม์เฟรม</th><th>สัญญาณ</th><th>แม่น</th><th>รวม R</th><th>ต่อออนซ์ / บาททอง</th></tr></thead><tbody id="btBody"><tr><td colspan="5" class="mute">กำลังทดสอบ…</td></tr></tbody></table></div>
@@ -136,7 +141,7 @@ footer a{color:var(--blue)}
 <div class="row"><button id="jClear">ล้างบันทึก</button></div>
 </div>
 
-<div class="card">
+<div class="card" data-tab="news">
 <h2>แจ้งเตือน</h2>
 <p class="mute">แจ้งเตือนเมื่อราคาแตะระดับที่ตั้งไว้ หรือเมื่อสัญญาณรวมเปลี่ยน ทำงานขณะเปิดแอปไว้ (รวมถึงตอนพับแอปไว้ระยะสั้น)</p>
 <div class="row"><label for="above">ราคาขึ้นถึง</label><input type="number" id="above" inputmode="decimal"><label for="below">ราคาลงถึง</label><input type="number" id="below" inputmode="decimal"></div>
@@ -144,13 +149,15 @@ footer a{color:var(--blue)}
 <ol id="log"></ol>
 </div>
 
-<div class="card">
+<div class="card" data-tab="news" id="instCard">
 <h2>ติดตั้งแอป</h2>
 <p class="mute">บน Android: กดปุ่มด้านล่าง หรือเมนู ⋮ ของ Chrome แล้วเลือก “ติดตั้งแอป / เพิ่มลงในหน้าจอหลัก”</p>
 <button class="pri" id="install">ติดตั้งลงมือถือ</button>
+<p class="mute" style="margin-top:12px">หรือดาวน์โหลดเป็นแอป Android (ไฟล์ APK): <a href="https://github.com/somboonwangma-svg/gold-live/releases/download/apk/gold-live.apk">ดาวน์โหลด gold-live.apk</a></p>
 </div>
 </div></main>
-<footer><div class="w">ราคาจาก <a href="https://xaus.com/api" target="_blank" rel="noopener">xaus.com API</a> (ราคา Spot อัปเดตทุก 3 วินาที แท่งเทียนล่าสุดขยับตามราคาสด) · ราคาทองไทยตามประกาศสมาคมค้าทองคำ (goldtraders.or.th) ตรวจทุก 5 นาที ถ้ายังไม่มีข้อมูลจะแสดงค่าประมาณจาก Spot แทน · สัญญาณคำนวณอัตโนมัติ ไม่ใช่คำแนะนำการลงทุน</div></footer>
+<footer data-tab="news"><div class="w">ราคาจาก <a href="https://xaus.com/api" target="_blank" rel="noopener">xaus.com API</a> (ราคา Spot อัปเดตทุก 3 วินาที แท่งเทียนล่าสุดขยับตามราคาสด) · ราคาทองไทยตามประกาศสมาคมค้าทองคำ (goldtraders.or.th) ตรวจทุก 5 นาที ถ้ายังไม่มีข้อมูลจะแสดงค่าประมาณจาก Spot แทน · สัญญาณคำนวณอัตโนมัติ ไม่ใช่คำแนะนำการลงทุน</div></footer>
+<nav id="nav"><button data-t="chart" class="on">กราฟ</button><button data-t="plan">แผนราคา</button><button data-t="stats">สถิติ</button><button data-t="news">ข่าว/เตือน</button></nav>
 
 <script>
 {
@@ -369,7 +376,8 @@ function updFigs(){
   $('figs').innerHTML=h;
 }
 
-function notify(t,b){
+const CapLN=()=>window.Capacitor?.Plugins?.LocalNotifications;
+function notify(t,b){try{const LN=CapLN();if(LN){LN.schedule({notifications:[{id:Math.floor(Date.now()%2e9),title:t,body:b}]})}}catch(e){}
   const li=document.createElement('li');li.textContent=`${new Date().toLocaleTimeString('th-TH',{hour:'2-digit',minute:'2-digit'})} ${t}: ${b}`;$('log').prepend(li);
   try{if('Notification' in window&&Notification.permission==='granted'){navigator.serviceWorker?.ready.then(r=>r.showNotification(t,{body:b,icon:'icon-192.png',tag:'gold'})).catch(()=>new Notification(t,{body:b}))}}catch(e){}
   try{navigator.vibrate?.(200)}catch(e){}
@@ -379,16 +387,20 @@ function checkAlerts(p){
   if(alerts.below&&p<=alerts.below){notify('ราคาลงถึงเป้า',`XAU/USD ${fmt(p)} ≤ ${fmt(alerts.below)}`);alerts.below=null;$('below').value='';ls.set('alerts',alerts)}
 }
 $('saveA').onclick=()=>{alerts={above:+$('above').value||null,below:+$('below').value||null};ls.set('alerts',alerts);$('aSt').textContent='บันทึกแล้ว'};
-$('perm').onclick=async()=>{try{const r=await Notification.requestPermission();$('aSt').textContent=r==='granted'?'เปิดการแจ้งเตือนแล้ว':'ไม่ได้รับอนุญาต'}catch(e){$('aSt').textContent='อุปกรณ์นี้ไม่รองรับการแจ้งเตือน'}};
+$('perm').onclick=async()=>{const LN=CapLN();if(LN){try{const r=await LN.requestPermissions();$('aSt').textContent=r.display==='granted'?'เปิดการแจ้งเตือนแล้ว':'ไม่ได้รับอนุญาต'}catch(e){$('aSt').textContent='เปิดการแจ้งเตือนไม่ได้'}return}try{const r=await Notification.requestPermission();$('aSt').textContent=r==='granted'?'เปิดการแจ้งเตือนแล้ว':'ไม่ได้รับอนุญาต'}catch(e){$('aSt').textContent='อุปกรณ์นี้ไม่รองรับการแจ้งเตือน'}};
 
 let dip=null;addEventListener('beforeinstallprompt',e=>{e.preventDefault();dip=e;$('install').style.display='inline-block'});
 $('install').onclick=async()=>{if(!dip)return;dip.prompt();await dip.userChoice;dip=null;$('install').style.display='none'};
-if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+if(window.Capacitor){const ic=document.getElementById('instCard');if(ic)ic.style.display='none'}else if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 
 function setTf(k){tf=k;zKey='';ls.set('tf',k);lastVerdict=null;document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.k===k));bars=[];render();loadBars()}
 document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>setTf(b.dataset.k));
 let showPL=!!ls.get('showPL');const plT=()=>{$('plTog').textContent=showPL?'ซ่อนเส้นราคาซื้อ/ขาย':'แสดงเส้นราคาซื้อ/ขาย';$('plTog').setAttribute('aria-pressed',showPL)};plT();
 $('plTog').onclick=()=>{showPL=!showPL;ls.set('showPL',showPL);plT();render()};
+const TABS=['chart','plan','stats','news'];
+function showTab(t){if(!TABS.includes(t))t='chart';document.body.dataset.cur=t;document.querySelectorAll('[data-tab]').forEach(e=>e.classList.toggle('hid',e.dataset.tab!==t));document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));if(t==='chart')requestAnimationFrame(()=>render());if(t==='stats')try{showBt()}catch(e){}}
+document.querySelectorAll('#nav button').forEach(b=>b.onclick=()=>{if(location.hash!=='#'+b.dataset.t)location.hash=b.dataset.t;else showTab(b.dataset.t);scrollTo(0,0)});
+addEventListener('hashchange',()=>showTab(location.hash.slice(1)));showTab(location.hash.slice(1));
 const ro=new ResizeObserver(()=>render());ro.observe($('chart'));
 
 setTf(TF[tf]?tf:'1m');loadDaily();loadRef().then(updFigs);loadThb();loadTh();loadSpot();
