@@ -17,15 +17,20 @@ jobs:
         with: { node-version: 20 }
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 17 }
+      - name: Version
+        run: echo "VER=1.${{ github.run_number }}" >> $GITHUB_ENV
       - name: Create Capacitor project
         run: |
           mkdir -p app/www && cd app
           npm init -y >/dev/null
           npm i @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 @capacitor/local-notifications@6
           cp ../index.html ../manifest.json ../icon-192.png ../icon-512.png www/
+          sed -i "s/__APPVER__/$VER/" www/index.html
           echo '{"appId":"com.goldlive.thongsod","appName":"ทองสด","webDir":"www","android":{"allowMixedContent":false}}' > capacitor.config.json
           npx cap add android
           npx cap sync android
+          sed -i -E "s/versionCode [0-9]+/versionCode ${{ github.run_number }}/; s/versionName \"[^\"]+\"/versionName \"$VER\"/" android/app/build.gradle
+          grep -E "versionCode|versionName" android/app/build.gradle
       - name: App icons
         run: |
           cp -r apk/res/. app/android/app/src/main/res/
@@ -35,11 +40,20 @@ jobs:
           chmod +x gradlew
           ./gradlew assembleDebug --no-daemon -q
           cp app/build/outputs/apk/debug/app-debug.apk ../../gold-live.apk
-      - name: Publish to release "apk"
+          cp app/build/outputs/apk/debug/app-debug.apk ../../gold-live-v$VER.apk
+      - name: Publish versioned release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ env.VER }}
+          name: ทองสด v${{ env.VER }}
+          body: "แอปทองสดสำหรับ Android เวอร์ชัน v${{ env.VER }}"
+          files: gold-live-v${{ env.VER }}.apk
+          make_latest: false
+      - name: Update stable "latest" link
         uses: softprops/action-gh-release@v2
         with:
           tag_name: apk
-          name: ทองสด Android APK
-          body: "ไฟล์ติดตั้งแอปทองสดสำหรับ Android สร้างอัตโนมัติจากโค้ดล่าสุด"
+          name: ทองสด Android APK (ล่าสุด)
+          body: "ไฟล์ล่าสุด: v${{ env.VER }} · ลิงก์นี้ชี้ไปเวอร์ชันใหม่สุดเสมอ"
           files: gold-live.apk
           make_latest: true

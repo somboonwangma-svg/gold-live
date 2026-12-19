@@ -153,10 +153,10 @@ footer a{color:var(--blue)}
 <h2>ติดตั้งแอป</h2>
 <p class="mute">บน Android: กดปุ่มด้านล่าง หรือเมนู ⋮ ของ Chrome แล้วเลือก “ติดตั้งแอป / เพิ่มลงในหน้าจอหลัก”</p>
 <button class="pri" id="install">ติดตั้งลงมือถือ</button>
-<p class="mute" style="margin-top:12px">หรือดาวน์โหลดเป็นแอป Android (ไฟล์ APK): <a href="https://github.com/somboonwangma-svg/gold-live/releases/download/apk/gold-live.apk">ดาวน์โหลด gold-live.apk</a></p>
+<p class="mute" style="margin-top:12px">หรือดาวน์โหลดเป็นแอป Android (ไฟล์ APK): <a href="https://github.com/somboonwangma-svg/gold-live/releases/download/apk/gold-live.apk">ดาวน์โหลดเวอร์ชันล่าสุด</a> · <a href="https://github.com/somboonwangma-svg/gold-live/releases">ดูทุกเวอร์ชัน</a></p>
 </div>
 </div></main>
-<footer data-tab="news"><div class="w">ราคาจาก <a href="https://xaus.com/api" target="_blank" rel="noopener">xaus.com API</a> (ราคา Spot อัปเดตทุก 3 วินาที แท่งเทียนล่าสุดขยับตามราคาสด) · ราคาทองไทยตามประกาศสมาคมค้าทองคำ (goldtraders.or.th) ตรวจทุก 5 นาที ถ้ายังไม่มีข้อมูลจะแสดงค่าประมาณจาก Spot แทน · สัญญาณคำนวณอัตโนมัติ ไม่ใช่คำแนะนำการลงทุน</div></footer>
+<footer data-tab="news"><div class="w"><b>เวอร์ชันแอป: <span id="appVer">เว็บ (อัปเดตอัตโนมัติ)</span></b><br>ราคาจาก <a href="https://xaus.com/api" target="_blank" rel="noopener">xaus.com API</a> (ราคา Spot อัปเดตทุก 3 วินาที แท่งเทียนล่าสุดขยับตามราคาสด) · ราคาทองไทยตามประกาศสมาคมค้าทองคำ (goldtraders.or.th) ตรวจทุก 5 นาที ถ้ายังไม่มีข้อมูลจะแสดงค่าประมาณจาก Spot แทน · สัญญาณคำนวณอัตโนมัติ ไม่ใช่คำแนะนำการลงทุน</div></footer>
 <nav id="nav"><button data-t="chart" class="on">กราฟ</button><button data-t="plan">แผนราคา</button><button data-t="stats">สถิติ</button><button data-t="news">ข่าว/เตือน</button></nav>
 
 <script>
@@ -391,6 +391,7 @@ $('perm').onclick=async()=>{const LN=CapLN();if(LN){try{const r=await LN.request
 
 let dip=null;addEventListener('beforeinstallprompt',e=>{e.preventDefault();dip=e;$('install').style.display='inline-block'});
 $('install').onclick=async()=>{if(!dip)return;dip.prompt();await dip.userChoice;dip=null;$('install').style.display='none'};
+{const V='__APPVER__';if(!V.startsWith('__'))$('appVer').textContent='v'+V+' (แอป Android)'}
 if(window.Capacitor){const ic=document.getElementById('instCard');if(ic)ic.style.display='none'}else if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 
 function setTf(k){tf=k;zKey='';ls.set('tf',k);lastVerdict=null;document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.k===k));bars=[];render();loadBars()}
