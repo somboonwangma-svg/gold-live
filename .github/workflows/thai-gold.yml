@@ -18,6 +18,7 @@ jobs:
       - run: python3 scripts/fetch_th.py || echo 'thai price fetch failed'
       - run: python3 scripts/fetch_events.py
       - run: python3 scripts/snapshot.py || echo 'snapshot failed'
+      - run: python3 scripts/signal_log.py || echo "signal log failed"
       - name: Commit if changed
         run: |
           git config user.name "gold-bot"
