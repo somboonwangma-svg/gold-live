@@ -102,12 +102,6 @@ footer a{color:var(--blue)}
 </div>
 
 <div class="card">
-<h2>รอซื้อตอนย่อ (สำหรับซื้อทองเก็บ)</h2>
-<p class="mute">ราคาที่ตั้งรอซื้อต่ำกว่าราคาตอนนี้ คิดจากกรอบแกว่งเฉลี่ย 14 วัน พร้อมสถิติจากกราฟรายวัน 2 ปีว่าถ้าตั้งรอไว้ 5 วันทำการ ราคามาถึงกี่ % และถ้าไม่ถึงแล้วซื้อตามราคาวันที่ 5 แทน จะได้ราคาดีกว่าซื้อทันทีหรือไม่</p>
-<div id="dip"><p class="mute">กำลังคำนวณ…</p></div>
-</div>
-
-<div class="card">
 <h2>ข่าวเศรษฐกิจสหรัฐฯ สัปดาห์นี้</h2>
 <p class="mute">ข่าวที่มักทำให้ราคาทองเหวี่ยงแรง แสดงเป็นเวลาไทย สีแดงคือข่าวแรง แอปจะเตือนก่อนข่าวแรงออก 15 นาที</p>
 <ul id="news"><li class="mute">กำลังโหลด…</li></ul>
@@ -492,20 +486,6 @@ showJournal();setTimeout(runBt,4000);setTimeout(showBt,20000);
 
 setInterval(()=>{if(!document.hidden)loadSpot()},3000);
 loadPlanModel();setInterval(loadPlanModel,30*60e3);
-let DIP=null;
-async function loadDip(){try{const d=await j('chart?symbol=xau&range=2y&interval=1d');const D=(d.points||[]).filter(p=>p&&isFinite(p.l)&&isFinite(p.o)).map(p=>({o:+p.o,h:+p.h,l:+p.l,c:+p.c}));if(D.length<60)return;
-  const cl=D.map(x=>x.c),e1=ema(cl,10),e2=ema(cl,20),W=5,trAt=i=>{const n=i-1;return cl[n]>e1[n]&&e1[n]>e2[n]?'up':cl[n]<e1[n]&&e1[n]<e2[n]?'down':'side'};
-  const stat=(k,cond)=>{let n=0,f=0,sv=0;for(let i=21;i<D.length-W;i++){const t=trAt(i);if(cond&&!cond(t))continue;const adr=D.slice(i-14,i).reduce((s,x)=>s+x.h-x.l,0)/14,O=D[i].o,L=O-k*adr;let hit=false;for(let q=i;q<i+W;q++)if(D[q].l<=L){hit=true;break}
-    const cost=hit?L:D[i+W-1].c;n++;if(hit)f++;sv+=(O-cost)/O*100}return{n,fill:n?f/n*100:0,sv:n?sv/n:0}};
-  const n=D.length,adr=D.slice(n-15,n-1).reduce((s,x)=>s+x.h-x.l,0)/14,tr=trAt(n-1);
-  DIP={adr,tr,lv:[.5,1].map(k=>({k,all:stat(k),dn:stat(k,t=>t==='down'),up:stat(k,t=>t==='up')}))};showDip()}catch(e){}}
-function showDip(){if(!DIP||!spot)return;const trN=PM?.t?.tr||DIP.tr,p=spot,tn={up:'ขาขึ้น',down:'ขาลง',side:'ไซด์เวย์'}[trN];
-  const rows=DIP.lv.map((x,i)=>{const L=p-x.k*DIP.adr,cur=trN==='up'?x.up:trN==='down'?x.dn:x.all;
-    return `<div class="z b"><h3>${i?'ย่อลึก':'ย่อรอบแรก'}</h3><div class="px">${fmt(L)}</div>${tb(L)?`<div class="bt">ทองแท่งไทยประมาณ <b>${tb(L)}</b></div>`:''}<dl><dt>ต่ำกว่าตอนนี้</dt><dd>${fmt(p-L)} ดอลลาร์${tb(p-L)?` (~${tb(p-L)})`:''}</dd><dt>โอกาสมาถึงใน 5 วัน</dt><dd>${fmt(x.all.fill,0)}% (ช่วง${tn} ${fmt(cur.fill,0)}%)</dd><dt>เทียบกับซื้อทันที</dt><dd class="${cur.sv>=0?'u-t':'d-t'}">${cur.sv>=0?'ถูกกว่า':'แพงกว่า'} ${fmt(Math.abs(cur.sv),2)}% (ช่วง${tn})</dd></dl><div class="row"><button data-dip="${L.toFixed(2)}">เตือนเมื่อถึงราคานี้</button></div></div>`}).join('');
-  const adv=trN==='up'?'ตอนนี้แนวโน้มรายวันเป็นขาขึ้น ในอดีตการรอย่อช่วงขาขึ้นมักพลาดและได้ราคาแพงกว่าซื้อทันที ถ้าต้องการซื้อเก็บ แนะนำทยอยซื้อ เช่น แบ่งซื้อตอนนี้ส่วนหนึ่ง แล้วตั้งรอย่อรอบแรกอีกส่วน':trN==='down'?'ตอนนี้แนวโน้มรายวันเป็นขาลง ในอดีตการรอย่อช่วงขาลงได้ราคาดีกว่าซื้อทันทีเล็กน้อย เหมาะตั้งรอที่ย่อรอบแรกหรือย่อลึก':'ตอนนี้ราคาแกว่งตัว การรอย่อได้ผลใกล้เคียงกับซื้อทันที อาจแบ่งซื้อเป็น 2 ส่วนตามสองระดับนี้';
-  $('dip').innerHTML=`<div id="zones2" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px">${rows}</div><p>${adv}</p><p class="mute">ส่วนต่างซื้อ-ขายของร้านทองราว 0.3% มากกว่าส่วนที่ประหยัดได้จากการรอย่อโดยเฉลี่ย การรอย่อจึงช่วยเรื่องจังหวะได้บ้าง แต่ไม่ได้ทำให้ได้เปรียบมาก</p>`;
-  $('dip').querySelectorAll('[data-dip]').forEach(b=>b.onclick=()=>{const v=+b.dataset.dip;alerts.below=v;$('below').value=v;ls.set('alerts',alerts);b.textContent='ตั้งเตือนแล้ว ✓'})}
-loadDip();setInterval(loadDip,60*60e3);setInterval(()=>{if(!document.hidden&&!document.activeElement?.closest?.('#dip'))showDip()},15000);
 setInterval(()=>{if(!document.hidden)loadThb()},6000);
 setInterval(()=>{if(!document.hidden)loadBars()},30000);
 setInterval(()=>{loadThb();loadRef();loadDaily()},15*60000);
