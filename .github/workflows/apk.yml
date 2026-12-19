@@ -40,7 +40,19 @@ jobs:
           chmod +x gradlew
           ./gradlew assembleDebug --no-daemon -q
           cp app/build/outputs/apk/debug/app-debug.apk ../../gold-live.apk
-          cp app/build/outputs/apk/debug/app-debug.apk ../../gold-live-v$VER.apk
+      - name: Sign with the fixed release key
+        env:
+          KS: ${{ secrets.APK_KEYSTORE_B64 }}
+        run: |
+          if [ -z "$KS" ]; then echo "::warning::APK_KEYSTORE_B64 secret missing - APK stays debug-signed"; else
+            echo "$KS" | base64 -d > /tmp/release.p12
+            BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
+            $BT/zipalign -f -p 4 gold-live.apk aligned.apk
+            $BT/apksigner sign --ks /tmp/release.p12 --ks-pass pass:goldlive --key-pass pass:goldlive --ks-key-alias gold --out gold-live.apk aligned.apk
+            $BT/apksigner verify --print-certs gold-live.apk | head -3
+            rm -f /tmp/release.p12 aligned.apk
+          fi
+          cp gold-live.apk gold-live-v$VER.apk
       - name: Publish versioned release
         uses: softprops/action-gh-release@v2
         with:
