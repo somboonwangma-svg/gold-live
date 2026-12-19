@@ -2,7 +2,7 @@ name: Build Android APK
 on:
   push:
     branches: [main]
-    paths: ["index.html", "icon-512.png", ".github/workflows/apk.yml"]
+    paths: ["index.html", "icon-512.png", "apk/**", ".github/workflows/apk.yml"]
   workflow_dispatch:
 permissions:
   contents: write
@@ -28,14 +28,7 @@ jobs:
           npx cap sync android
       - name: App icons
         run: |
-          cd app/android/app/src/main/res
-          for d in mdpi:48 hdpi:72 xhdpi:96 xxhdpi:144 xxxhdpi:192; do
-            n=${d%%:*}; s=${d##*:}
-            convert ../../../../../../icon-512.png -resize ${s}x${s} mipmap-$n/ic_launcher.png
-            cp mipmap-$n/ic_launcher.png mipmap-$n/ic_launcher_round.png
-            [ -f mipmap-$n/ic_launcher_foreground.png ] && convert ../../../../../../icon-512.png -resize $((s*2))x$((s*2)) -gravity center -background '#e2b53a' -extent $((s*9/4))x$((s*9/4)) mipmap-$n/ic_launcher_foreground.png || true
-          done
-          rm -rf mipmap-anydpi-v26
+          cp -r apk/res/. app/android/app/src/main/res/
       - name: Build debug APK
         run: |
           cd app/android
