@@ -87,8 +87,9 @@ footer a{color:var(--blue)}
 <button data-k="1m" class="on">1 นาที</button><button data-k="5m">5 นาที</button><button data-k="15m">15 นาที</button><button data-k="1h">1 ชั่วโมง</button><button data-k="1d">รายวัน</button><button data-k="1wk">รายสัปดาห์</button>
 </div>
 <div class="card">
+<div class="row" style="margin:0 0 6px;justify-content:flex-end"><button id="plTog" aria-pressed="false">แสดงเส้นราคาซื้อ/ขาย</button></div>
 <svg id="chart" role="img" aria-label="กราฟแท่งเทียนราคาทองพร้อม RSI และ MACD"></svg>
-<div id="tip">เส้นทึบเขียว/แดงคือราคาที่ควรซื้อ/ขายตามแผน เส้นประจางคือจุดตัดขาดทุนและเป้า · แตะกราฟเพื่อดูราคาแต่ละแท่ง · ลูกศรเขียว/แดง จุดที่เคยเกิดสัญญาณซื้อ/ขาย · เส้นน้ำเงิน EMA20 · ม่วง EMA50 · เขียวประ แนวรับ · แดงประ แนวต้าน</div>
+<div id="tip">กดปุ่มด้านบนเพื่อแสดงเส้นราคาซื้อ (ซ เขียว) / ขาย (ข แดง) ตามแผน ป้ายราคาอยู่ที่แกนขวา ถ้าอยู่นอกกราฟจะมีลูกศรบอก · แตะกราฟเพื่อดูราคาแต่ละแท่ง · ลูกศรเขียว/แดง จุดที่เคยเกิดสัญญาณซื้อ/ขาย · เส้นน้ำเงิน EMA20 · ม่วง EMA50 · เขียวประ แนวรับ · แดงประ แนวต้าน</div>
 <div class="sig" id="sig"></div>
 <p id="summary"></p>
 </div>
@@ -230,16 +231,17 @@ function render(){
     if(D&&D.plan){const b=D.act==='buy';PL.push({v:D.p,t:(b?'ซื้อตอนนี้ ':'ขายตอนนี้ '),c:b?'var(--up)':'var(--dn)',w:2,main:1},{v:D.plan.sl,t:'ตัดขาดทุน ',c:'var(--dn)',w:1},{v:D.plan.tp1,t:'เป้า 1 ',c:'var(--up)',w:1})}
     if(zb)PL.push({v:zb.e,t:'ซื้อเมื่อทะลุ ',c:'var(--up)',w:2,main:1},{v:zb.sl,t:'SL ซื้อ ',c:'var(--up)',w:1,dash:1},{v:zb.tp,t:'เป้าซื้อ ',c:'var(--up)',w:1,dash:1});
     if(zs)PL.push({v:zs.e,t:'ขายเมื่อหลุด ',c:'var(--dn)',w:2,main:1},{v:zs.sl,t:'SL ขาย ',c:'var(--dn)',w:1,dash:1},{v:zs.tp,t:'เป้าขาย ',c:'var(--dn)',w:1,dash:1})}
-  const vis=[...A.H.slice(st),...A.L.slice(st),A.lv.sup,A.lv.res,...A.f.slice(st),...A.s.slice(st),...PL.filter(x=>x.main).map(x=>x.v)].filter(v=>v!=null);
+  const vis=[...A.H.slice(st),...A.L.slice(st),A.lv.sup,A.lv.res,...A.f.slice(st),...A.s.slice(st)].filter(v=>v!=null);
   let lo=Math.min(...vis),hi=Math.max(...vis);const pd=(hi-lo)*.05||1;lo-=pd;hi+=pd;
   const Y=v=>P1[1]-(v-lo)/(hi-lo)*(P1[1]-P1[0]);
   const path=(a,y)=>{let d='',pen=0;for(let i=st;i<A.n;i++){if(a[i]==null){pen=0;continue}d+=(pen?'L':'M')+X(i).toFixed(1)+','+y(a[i]).toFixed(1);pen=1}return d};
   let g='';
   for(let k=0;k<=4;k++){const v=lo+(hi-lo)*k/4;g+=`<line x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${W-R+4}" y="${Y(v)+4}" font-size="11" fill="var(--mute)">${fmt(v,0)}</text>${tb(v)?`<text x="${W-R+4}" y="${Y(v)+17}" font-size="10" fill="var(--gold2)">${tb(v)}</text>`:''}`}
   g+=`<line x1="${L}" x2="${W-R}" y1="${Y(A.lv.sup)}" y2="${Y(A.lv.sup)}" stroke="var(--up)" stroke-dasharray="5 4"/><line x1="${L}" x2="${W-R}" y1="${Y(A.lv.res)}" y2="${Y(A.lv.res)}" stroke="var(--dn)" stroke-dasharray="5 4"/>`;
-  let plab='';{const used=[];for(const x of PL){if(!(x.v>=lo&&x.v<=hi))continue;const y=Y(x.v);g+=`<line x1="${L}" x2="${W-R}" y1="${y}" y2="${y}" stroke="${x.c}" stroke-width="${x.w}" ${x.dash?'stroke-dasharray="2 4"':''} opacity="${x.main?1:.7}"/>`;
-    if(used.some(u=>Math.abs(u-y)<15))continue;used.push(y);const lab=x.t+fmt(x.v,0)+(tb(x.v)?' · '+tb(x.v):'');const tw=lab.length*5+10;
-    plab+=`<rect x="${L+2}" y="${y-8}" width="${tw}" height="16" rx="3" fill="var(--panel)" opacity=".9"/><text x="${L+6}" y="${y+4}" font-size="10.5" font-weight="${x.main?700:400}" fill="${x.c}">${lab}</text>`}}
+  let plab='';if(showPL){for(const x of PL.filter(x=>x.main)){const lab=(x.c.includes('up')?'ซ ':'ข ')+fmt(x.v,0);
+    if(x.v>=lo&&x.v<=hi){const y=Y(x.v);g+=`<line x1="${L}" x2="${W-R}" y1="${y}" y2="${y}" stroke="${x.c}" stroke-width="1" opacity=".75"/>`;
+      plab+=`<rect x="${W-R+1}" y="${y-9}" width="${R-2}" height="18" rx="4" fill="${x.c}"/><text x="${W-R+4}" y="${y+4}" font-size="10.5" font-weight="700" fill="#fff">${lab}</text>`}
+    else{const top=x.v>hi,y=top?P1[0]+2:P1[1]-16;plab+=`<rect x="${W-R+1}" y="${y}" width="${R-2}" height="16" rx="4" fill="${x.c}" opacity=".85"/><text x="${W-R+4}" y="${y+12}" font-size="10" font-weight="700" fill="#fff">${top?'▲':'▼'}${lab}</text>`}}}
   const bw=Math.max(1,step*.65);
   for(let i=st;i<A.n;i++){const b=bars[i],up=b.c>=b.o,col=up?'var(--up)':'var(--dn)';g+=`<line x1="${X(i)}" x2="${X(i)}" y1="${Y(b.h)}" y2="${Y(b.l)}" stroke="${col}"/><rect x="${X(i)-bw/2}" y="${Y(Math.max(b.o,b.c))}" width="${bw}" height="${Math.max(1,Math.abs(Y(b.o)-Y(b.c)))}" fill="${col}"/>`}
   {let prev=rawAct(scoreAt(A,st-1>=0?st-1:st));for(let i=st;i<A.n;i++){const a=rawAct(scoreAt(A,i));if(a!==prev&&a!=='wait'){const x=X(i),buy=a==='buy',y=buy?Y(bars[i].l)+6:Y(bars[i].h)-6,d=buy?1:-1;
@@ -383,6 +385,8 @@ if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(
 
 function setTf(k){tf=k;zKey='';ls.set('tf',k);lastVerdict=null;document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.k===k));bars=[];render();loadBars()}
 document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>setTf(b.dataset.k));
+let showPL=!!ls.get('showPL');const plT=()=>{$('plTog').textContent=showPL?'ซ่อนเส้นราคาซื้อ/ขาย':'แสดงเส้นราคาซื้อ/ขาย';$('plTog').setAttribute('aria-pressed',showPL)};plT();
+$('plTog').onclick=()=>{showPL=!showPL;ls.set('showPL',showPL);plT();render()};
 const ro=new ResizeObserver(()=>render());ro.observe($('chart'));
 
 setTf(TF[tf]?tf:'1m');loadDaily();loadRef().then(updFigs);loadThb();loadTh();loadSpot();
