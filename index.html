@@ -127,7 +127,7 @@ footer a{color:var(--blue)}
 
 <div class="card" data-tab="stats">
 <h2>สถิติความแม่นยำ</h2>
-<p class="mute">ทดสอบสูตรสัญญาณเดียวกับด้านบนกับกราฟย้อนหลัง: ทุกครั้งที่เกิดสัญญาณซื้อหรือขายที่ไปทางเดียวกับเทรนด์ใหญ่ (EMA200) ดูว่าราคาไปถึงเป้าที่ 1 (2.25 ATR) หรือโดนตัดขาดทุน (1.5 ATR) ก่อน (ถ้าแท่งเดียวโดนทั้งคู่ นับเป็นขาดทุน) R คือกำไรเทียบกับความเสี่ยงต่อไม้ · เงินบาทคิดต่อทองคำแท่ง 1 บาททองคำ ตามอัตราราคาทองไทยตอนนี้</p>
+<p class="mute">ทดสอบสูตรสัญญาณเดียวกับด้านบนกับกราฟย้อนหลัง: ทุกครั้งที่เกิดสัญญาณซื้อหรือขายที่ไปทางเดียวกับเทรนด์ใหญ่ (EMA100) ดูว่าราคาไปถึงเป้าที่ 1 (2.25 ATR) หรือโดนตัดขาดทุน (1.5 ATR) ก่อน (ถ้าแท่งเดียวโดนทั้งคู่ นับเป็นขาดทุน) R คือกำไรเทียบกับความเสี่ยงต่อไม้ · เงินบาทคิดต่อทองคำแท่ง 1 บาททองคำ ตามอัตราราคาทองไทยตอนนี้</p>
 <div class="scroll"><table class="tbl"><thead><tr><th>ไทม์เฟรม</th><th>สัญญาณ</th><th>แม่น</th><th>รวม R</th><th>ต่อออนซ์ / บาททอง</th></tr></thead><tbody id="btBody"><tr><td colspan="5" class="mute">กำลังทดสอบ…</td></tr></tbody></table></div>
 <p id="btSum"></p>
 <h2 style="margin-top:16px">แผนราคาล่วงหน้า</h2>
@@ -178,7 +178,7 @@ function levels(H,L,c,look){const n=c.length,s=Math.max(2,n-look),piv=[];for(let
 function analyse(){
   const c=bars.map(b=>b.c),H=bars.map(b=>b.h),L=bars.map(b=>b.l),T=TF[tf];
   const tr=bars.map((b,i)=>i?Math.max(b.h-b.l,Math.abs(b.h-bars[i-1].c),Math.abs(b.l-bars[i-1].c)):b.h-b.l);
-  return{c,H,L,n:c.length,f:ema(c,T.f),s:ema(c,T.s),r:rsi(c),m:macd(c),lv:levels(H,L,c,80),atr:ema(tr,14),t:ema(c,200)};
+  return{c,H,L,n:c.length,f:ema(c,T.f),s:ema(c,T.s),r:rsi(c),m:macd(c),lv:levels(H,L,c,80),atr:ema(tr,14),t:ema(c,100)};
 }
 function scoreAt(A,i){const p=A.c[i],f=A.f[i],s=A.s[i],r=A.r[i],h=A.m.h[i];if(f==null||s==null||r==null||h==null)return null;
   let sc=(p>f&&f>s?2:p<f&&f<s?-2:p>s?1:-1)+(r>70?-1:r<30?1:r>=50?.5:-.5)+(h>0?1:-1);return{sc,r}}
@@ -195,8 +195,8 @@ function decide(A){
   else if(x.sc<=-2.5)why.push('ราคาอยู่ใต้ EMA20 และ EMA50 โมเมนตัม MACD เป็นลบ');
   else why.push(x.sc>0?'ภาพรวมเอียงบวก แต่ยังไม่ครบเงื่อนไขซื้อ':x.sc<0?'ภาพรวมเอียงลบ แต่ยังไม่ครบเงื่อนไขขาย':'เส้นค่าเฉลี่ย RSI และ MACD ยังให้สัญญาณขัดกัน');
   if(x.r>70)why.push(`RSI ${fmt(x.r,1)} สูงเกิน 70 ไม่ควรไล่ซื้อ`);if(x.r<30)why.push(`RSI ${fmt(x.r,1)} ต่ำกว่า 30 ไม่ควรไล่ขาย`);
-  if(act!=='wait'&&!trendOk(A,i,act)){why.push(`สวนเทรนด์ใหญ่ (ราคาอยู่${act==='buy'?'ใต้':'เหนือ'}เส้น EMA200 ที่ ${fmt(A.t[i])}) ทดสอบแล้วขาดทุนบ่อย จึงให้รอ`);act='wait'}
-  else if(act!=='wait'&&A.t[i]!=null){conf=Math.min(95,conf+10);why.push(`ไปทางเดียวกับเทรนด์ใหญ่ (EMA200 ${fmt(A.t[i])})`)}
+  if(act!=='wait'&&!trendOk(A,i,act)){why.push(`สวนเทรนด์ใหญ่ (ราคาอยู่${act==='buy'?'ใต้':'เหนือ'}เส้น EMA100 ที่ ${fmt(A.t[i])}) ทดสอบแล้วขาดทุนบ่อย จึงให้รอ`);act='wait'}
+  else if(act!=='wait'&&A.t[i]!=null){conf=Math.min(95,conf+10);why.push(`ไปทางเดียวกับเทรนด์ใหญ่ (EMA100 ${fmt(A.t[i])})`)}
   if(act!=='wait'&&tf==='1m'){why.push('กราฟ 1 นาทีทดสอบย้อนหลังแล้วขาดทุน ใช้ดูจังหวะเข้าเท่านั้น ให้เข้าตามสัญญาณกราฟ 5 นาทีขึ้นไป');act='wait'}
   if(useD&&act!=='wait')why.push(`แนวโน้มรายวัน: ${dTrend==='up'?'ขาขึ้น':dTrend==='down'?'ขาลง':'ไซด์เวย์'}`);
   let plan=act==='wait'?null:atrPlan(p,at,act);
