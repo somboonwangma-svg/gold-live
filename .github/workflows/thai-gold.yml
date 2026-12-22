@@ -5,6 +5,7 @@ on:
     - cron: "7 13-23,0 * * *"  # hourly at night (news calendar)
   workflow_dispatch:
   push:
+    branches: [main]
     paths: ["scripts/*.py", ".github/workflows/thai-gold.yml"]
 permissions:
   contents: write
@@ -18,6 +19,7 @@ jobs:
       - run: python3 scripts/fetch_th.py || echo 'thai price fetch failed'
       - run: python3 scripts/fetch_events.py
       - run: python3 scripts/snapshot.py || echo 'snapshot failed'
+      - run: python3 scripts/paper.py || echo '::warning::paper portfolio failed'
       - run: python3 scripts/signal_log.py || echo "signal log failed"
       - name: Commit if changed
         run: |
