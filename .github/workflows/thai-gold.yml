@@ -1,10 +1,10 @@
 name: Thai gold price
 on:
   schedule:
-    - cron: "*/5 1-12 * * *"   # every 5 min, 08:00-19:59 Bangkok time
-    - cron: "7 13-23,0 * * *"  # hourly at night (news calendar)
+    - cron: "*/5 * * * *"  # backup: GitHub really runs this about every 35-60 min; an outside timer calls workflow_dispatch every 5
   workflow_dispatch:
   push:
+    branches: [main]
     paths: ["scripts/*.py", ".github/workflows/thai-gold.yml"]
 permissions:
   contents: write
@@ -15,13 +15,30 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}  # newest commit, so a queued run sees the alerts already sent
       - run: python3 scripts/fetch_th.py || echo 'thai price fetch failed'
+      - name: Is the hourly archive due?
+        run: |
+          age=$(( $(date +%s) - $(python3 -c 'import json; print(json.load(open("data/candles/meta.json")).get("fetched", 0))' || echo 0) ))
+          if [ "$age" -ge 3000 ]; then echo "ARCHIVE=1" >> "$GITHUB_ENV"; fi
       - run: python3 scripts/fetch_events.py
+        if: env.ARCHIVE
       - run: python3 scripts/snapshot.py || echo 'snapshot failed'
       - run: python3 scripts/signal_log.py || echo "signal log failed"
+      - name: Telegram alerts
+        run: python3 scripts/telegram_alert.py || echo "::warning::telegram alerts failed"
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          DRY_RUN: ${{ github.ref != 'refs/heads/main' && '1' || '' }}
       - name: Commit if changed
+        if: github.ref == 'refs/heads/main'
         run: |
           git config user.name "gold-bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # candles and the signal journal are committed hourly; in between only sent alerts and new Thai prices
+          # (every commit rebuilds GitHub Pages, which allows about 10 builds an hour)
+          if [ -z "$ARCHIVE" ] || git diff --quiet -- data/candles/meta.json; then git checkout -- data/candles data/signal-log.json; fi
           git add data
           git diff --cached --quiet || (git commit -m "Update Thai gold price" && git pull --rebase && git push)
