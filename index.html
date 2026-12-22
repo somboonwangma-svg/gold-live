@@ -251,8 +251,8 @@ function render(){
     if(D&&D.plan){const b=D.act==='buy';PL.push({v:D.p,t:(b?'ซื้อตอนนี้ ':'ขายตอนนี้ '),c:b?'var(--up)':'var(--dn)',w:2,main:1},{v:D.plan.sl,t:'ตัดขาดทุน ',c:'var(--dn)',w:1},{v:D.plan.tp1,t:'เป้า 1 ',c:'var(--up)',w:1})}
     if(zb)PL.push({v:zb.e,t:'ซื้อเมื่อทะลุ ',c:'var(--up)',w:2,main:1},{v:zb.sl,t:'SL ซื้อ ',c:'var(--up)',w:1,dash:1},{v:zb.tp,t:'เป้าซื้อ ',c:'var(--up)',w:1,dash:1});
     if(zs)PL.push({v:zs.e,t:'ขายเมื่อหลุด ',c:'var(--dn)',w:2,main:1},{v:zs.sl,t:'SL ขาย ',c:'var(--dn)',w:1,dash:1},{v:zs.tp,t:'เป้าขาย ',c:'var(--dn)',w:1,dash:1})}
-  const TD=tf!=='1m'&&A.n>60?simTrades(A,bars):{tr:[],open:null},OT=showTD?TD.open:null;try{trackTrade(tf,TD.open)}catch(e){}if(!showTD)TD.tr=[];
-  const vis=[...A.H.slice(st),...A.L.slice(st),A.lv.sup,A.lv.res,...A.f.slice(st),...A.s.slice(st),...(OT?[OT.e,OT.sl,OT.tp]:[])].filter(v=>v!=null);
+  const TD=tf!=='1m'&&A.n>60?simTrades(A,bars):{tr:[],open:null,rt:[],ro:null,pend:null},OT=showTD?TD.open:null,RO=showTD?TD.ro:null,PE=showTD?TD.pend:null;try{trackTrade(tf,TD.open);trackTrade(tf,TD.ro)}catch(e){}if(!showTD){TD.tr=[];TD.rt=[]}
+  const vis=[...A.H.slice(st),...A.L.slice(st),A.lv.sup,A.lv.res,...A.f.slice(st),...A.s.slice(st),...(OT?[OT.e,OT.sl,OT.tp]:[]),...(RO?[RO.e,RO.sl,RO.tp]:[]),...(PE?[PE.e]:[])].filter(v=>v!=null);
   let lo=Math.min(...vis),hi=Math.max(...vis);const pd=(hi-lo)*.05||1;lo-=pd;hi+=pd;
   const Y=v=>P1[1]-(v-lo)/(hi-lo)*(P1[1]-P1[0]);
   const path=(a,y)=>{let d='',pen=0;for(let i=st;i<A.n;i++){if(a[i]==null){pen=0;continue}d+=(pen?'L':'M')+X(i).toFixed(1)+','+y(a[i]).toFixed(1);pen=1}return d};
@@ -263,17 +263,21 @@ function render(){
     if(x.v>=lo&&x.v<=hi){const y=Y(x.v);g+=`<line x1="${L}" x2="${W-R}" y1="${y}" y2="${y}" stroke="${x.c}" stroke-width="1" opacity=".75"/>`;
       plab+=`<rect x="${W-R+1}" y="${y-9}" width="${R-2}" height="18" rx="4" fill="${x.c}"/><text x="${W-R+4}" y="${y+4}" font-size="10.5" font-weight="700" fill="#fff">${lab}</text>`}
     else{const top=x.v>hi,y=top?P1[0]+2:P1[1]-16;plab+=`<rect x="${W-R+1}" y="${y}" width="${R-2}" height="16" rx="4" fill="${x.c}" opacity=".85"/><text x="${W-R+4}" y="${y+12}" font-size="10" font-weight="700" fill="#fff">${top?'▲':'▼'}${lab}</text>`}}}
+  if(PE){const y=Y(PE.e),x1=Math.max(L,X(Math.max(PE.x,st)));g+=`<line x1="${x1}" x2="${W-R}" y1="${y}" y2="${y}" stroke="var(--gold2)" stroke-width="1.6" stroke-dasharray="7 4"/><text x="${W-R-4}" y="${y-5}" font-size="10" font-weight="700" text-anchor="end" class="hl" fill="var(--gold2)">รอเข้าซ้ำ</text>`;
+    plab+=`<rect x="${W-R+1}" y="${y-8}" width="${R-2}" height="16" rx="4" fill="var(--gold2)" opacity=".85"/><text x="${W-R+4}" y="${y+4}" font-size="10" font-weight="700" fill="var(--bg)">ซ้ำ ${fmt(PE.e,0)}</text>`}
   const bw=Math.max(1,step*.65);
   for(let i=st;i<A.n;i++){const b=bars[i],up=b.c>=b.o,col=up?'var(--up)':'var(--dn)';g+=`<line x1="${X(i)}" x2="${X(i)}" y1="${Y(b.h)}" y2="${Y(b.l)}" stroke="${col}"/><rect x="${X(i)-bw/2}" y="${Y(Math.max(b.o,b.c))}" width="${bw}" height="${Math.max(1,Math.abs(Y(b.o)-Y(b.c)))}" fill="${col}"/>`}
-  if(TD.tr.length||OT){g+=`<defs><clipPath id="pc"><rect x="${L}" y="${P1[0]}" width="${W-L-R}" height="${P1[1]-P1[0]}"/></clipPath></defs><g clip-path="url(#pc)">`;for(const t of [...TD.tr,...(OT?[OT]:[])]){const xi=t.xi??A.n-1;if(xi<st)continue;
+  if(TD.tr.length||OT||TD.rt.length||RO){g+=`<defs><clipPath id="pc"><rect x="${L}" y="${P1[0]}" width="${W-L-R}" height="${P1[1]-P1[0]}"/></clipPath></defs><g clip-path="url(#pc)">`;for(const t of [...TD.tr,...(OT?[OT]:[]),...TD.rt,...(RO?[RO]:[])]){const xi=t.xi??A.n-1;if(xi<st)continue;
       const buy=t.act==='buy',x1=X(Math.max(t.ei,st))-step/2,x2=t.xi==null?W-R:X(xi),ye=Y(t.e),yt=Y(t.tp),ys=Y(t.sl),w=Math.max(1,x2-x1);
       g+=`<rect x="${x1}" y="${Math.min(ye,yt)}" width="${w}" height="${Math.abs(yt-ye)}" fill="var(--up)" opacity=".13"/><rect x="${x1}" y="${Math.min(ye,ys)}" width="${w}" height="${Math.abs(ys-ye)}" fill="var(--dn)" opacity=".13"/>`+
         `<line x1="${x1}" x2="${x2}" y1="${yt}" y2="${yt}" stroke="var(--up)" stroke-width="1.3" stroke-dasharray="4 3"/><line x1="${x1}" x2="${x2}" y1="${ys}" y2="${ys}" stroke="var(--dn)" stroke-width="1.3" stroke-dasharray="4 3"/><line x1="${x1}" x2="${x2}" y1="${ye}" y2="${ye}" stroke="var(--gold2)" stroke-width="1.6"/>`;
       if(t.ei>=st){const x=X(t.ei),y=buy?Y(bars[t.ei].l)+6:Y(bars[t.ei].h)-6,d=buy?1:-1;
-        g+=`<path d="M${x},${y}l-6,${10*d}h12z" fill="${buy?'var(--up)':'var(--dn)'}"/><text x="${x}" y="${y+22*d+(buy?0:4)}" font-size="10.5" font-weight="700" text-anchor="middle" class="hl" fill="${buy?'var(--up)':'var(--dn)'}">${buy?'เข้าซื้อ':'ขาย'}</text>`}
+        g+=`<path d="M${x},${y}l-6,${10*d}h12z" fill="${buy?'var(--up)':'var(--dn)'}"/><text x="${x}" y="${y+22*d+(buy?0:4)}" font-size="10.5" font-weight="700" text-anchor="middle" class="hl" fill="${buy?'var(--up)':'var(--dn)'}">${t.re?'เข้าซ้ำ':buy?'เข้าซื้อ':'ขาย'}</text>`}
       if(t.xi!=null){const win=t.res==='win',xp=win?t.tp:t.sl,y=Y(xp),up=xp>t.e,x=Math.min(Math.max(X(xi),L+28),W-R-28),col=win?'var(--up)':'var(--dn)';
         const lab=buy?(win?'ขายทำกำไร':'ขายตัดขาดทุน'):(win?'ปิดกำไร':'ตัดขาดทุน');
         g+=`<circle cx="${X(xi)}" cy="${y}" r="4" fill="${col}" stroke="var(--bg)" stroke-width="1.5"/><text x="${x}" y="${up?y-7:y+15}" font-size="10" font-weight="700" text-anchor="middle" class="hl" fill="${col}">${win?'✓':'✗'} ${lab}</text>`}}g+='</g>';
+    if(RO&&!OT){const b=RO.act==='buy';for(const [v,lab,c] of [[RO.tp,(b?'ขาย ':'เป้า ')+fmt(RO.tp,0),'var(--up)'],[RO.e,'ซ้ำ '+fmt(RO.e,0),'var(--gold2)'],[RO.sl,'SL '+fmt(RO.sl,0),'var(--dn)']]){const y=Y(v);if(v===RO.e&&Math.abs(y-Y(A.c[A.n-1]))<22)continue;
+      plab+=`<rect x="${W-R+1}" y="${y-8}" width="${R-2}" height="16" rx="4" fill="${c}"/><text x="${W-R+4}" y="${y+4}" font-size="10" font-weight="700" fill="var(--bg)">${lab}</text>`}}
     if(OT){const b=OT.act==='buy';for(const [v,lab,c] of [[OT.tp,(b?'ขาย ':'เป้า ')+fmt(OT.tp,0),'var(--up)'],[OT.e,(b?'เข้า ':'ขาย ')+fmt(OT.e,0),'var(--gold2)'],[OT.sl,'SL '+fmt(OT.sl,0),'var(--dn)']]){const y=Y(v);if(v===OT.e&&Math.abs(y-Y(A.c[A.n-1]))<22)continue;
       plab+=`<rect x="${W-R+1}" y="${y-8}" width="${R-2}" height="16" rx="4" fill="${c}"/><text x="${W-R+4}" y="${y+4}" font-size="10" font-weight="700" fill="var(--bg)">${lab}</text>`}}}
   g+=`<path d="${path(A.f,Y)}" fill="none" stroke="var(--blue)" stroke-width="1.4"/><path d="${path(A.s,Y)}" fill="none" stroke="var(--violet)" stroke-width="1.4"/>`;
@@ -291,8 +295,9 @@ function render(){
   g+=plab;
   {const n=TD.tr.filter(t=>t.xi>=st),w=n.filter(t=>t.res==='win').length,el=$('tdnote');
     el.innerHTML=!showTD?'':tf==='1m'?'กราฟ 1 นาทีไม่แสดงเส้นเข้า/ออก (ทดสอบแล้วขาดทุน) ให้ดูกราฟ 5 นาทีขึ้นไป':
-      (OT?`<b class="${OT.act==='buy'?'u-t':'d-t'}">ตอนนี้: สัญญาณ${OT.act==='buy'?'ซื้อ':'ขาย'}ที่ ${wb(OT.e)}</b> · ${OT.act==='buy'?'ขายทำกำไรที่':'เป้าที่'} ${wb(OT.tp)} · ตัดขาดทุนที่ ${wb(OT.sl)}<br>`:'ตอนนี้ยังไม่มีสัญญาณค้างอยู่ รอลูกศรสัญญาณใหม่บนกราฟ<br>')+
-      (n.length?`ในกราฟนี้ ${n.length} ครั้ง ถึงเป้า ${w} ครั้ง · `:'')+'🔔 แอปจะแจ้งเตือนเมื่อมีจุดเข้าซื้อใหม่ เมื่อถึงเป้าขายทำกำไร และเมื่อถึงจุดตัดขาดทุน ทุกไทม์เฟรม (ขณะเปิดแอปไว้)<br>⚠️ เส้นเหล่านี้เป็นสัญญาณจากสูตรคำนวณ ไม่ใช่การรับประกันกำไร ราคาจริงอาจกระโดดผ่านจุดตัดขาดทุนได้'}
+      (OT?`<b class="${OT.act==='buy'?'u-t':'d-t'}">ตอนนี้: สัญญาณ${OT.act==='buy'?'ซื้อ':'ขาย'}ที่ ${wb(OT.e)}</b> · ${OT.act==='buy'?'ขายทำกำไรที่':'เป้าที่'} ${wb(OT.tp)} · ตัดขาดทุนที่ ${wb(OT.sl)}<br>`:RO?`<b class="${RO.act==='buy'?'u-t':'d-t'}">ตอนนี้: เข้าซ้ำ${RO.act==='buy'?'ซื้อ':'ขาย'}ที่ ${wb(RO.e)}</b> · ${RO.act==='buy'?'ขายทำกำไรที่':'เป้าที่'} ${wb(RO.tp)} · ตัดขาดทุนที่ ${wb(RO.sl)}<br>`:'ตอนนี้ยังไม่มีสัญญาณค้างอยู่ รอลูกศรสัญญาณใหม่บนกราฟ<br>')+
+      (PE&&!OT?`<b>จุดเข้าซ้ำ: ${PE.act==='buy'?'ซื้อ':'ขาย'}ซ้ำถ้าราคา${PE.act==='buy'?'ย่อลง':'เด้งขึ้น'}มาที่ ${wb(PE.e)}</b> (จุดเข้าเดิมที่เพิ่งถึงเป้า) · เป้า ${wb(PE.tp)} · ตัดขาดทุน ${wb(PE.sl)} · ใช้ได้อีก ${RE_WIN-(A.n-1-PE.x)} แท่ง<br>`:'')+
+      (n.length?`ในกราฟนี้ ${n.length} ครั้ง ถึงเป้า ${w} ครั้ง · `:'')+'เส้นเข้าซ้ำยังเป็นสูตรทดลอง (ย้อนหลังน้อยครั้ง) · '+'🔔 แอปจะแจ้งเตือนเมื่อมีจุดเข้าซื้อใหม่ เมื่อถึงเป้าขายทำกำไร และเมื่อถึงจุดตัดขาดทุน ทุกไทม์เฟรม (ขณะเปิดแอปไว้)<br>⚠️ เส้นเหล่านี้เป็นสัญญาณจากสูตรคำนวณ ไม่ใช่การรับประกันกำไร ราคาจริงอาจกระโดดผ่านจุดตัดขาดทุนได้'}
   g+=`<line id="cross" x1="0" x2="0" y1="${P1[0]}" y2="${P3[1]}" stroke="var(--mute)" stroke-dasharray="2 3" visibility="hidden"/>`;
   svg.setAttribute('viewBox',`0 0 ${W} ${Hh}`);svg.innerHTML=g;
   svg.onpointermove=svg.onpointerdown=e=>{const b=svg.getBoundingClientRect(),x=(e.clientX-b.left)*W/b.width;let i=Math.floor(st+(x-L)/step);i=Math.max(st,Math.min(A.n-1,i));const c=$('cross');c.setAttribute('x1',X(i));c.setAttribute('x2',X(i));c.setAttribute('visibility','visible');const k=bars[i];
@@ -469,17 +474,26 @@ function tradePlanOld(A,i,act){
   if(act==='buy'){const sl=Math.min(lv.sup,p-1.5*at),r=p-sl,tp=Math.max(lv.res,p+r);if(lv.res-p<r*.8)return null;return{sl,tp}}
   const sl=Math.max(lv.res,p+1.5*at),r=sl-p,tp=Math.min(lv.sup,p-r);if(p-lv.sup<r*.8)return null;return{sl,tp};
 }
+const RE_WIN=30;
+function closeHit(o,b,i){const buy=o.act==='buy',hitSL=buy?b.l<=o.sl:b.h>=o.sl,hitTP=buy?b.h>=o.tp:b.l<=o.tp;if(!hitSL&&!hitTP)return false;
+  const win=hitTP&&!hitSL;o.res=win?'win':'loss';o.xi=i;o.R=win?Math.abs(o.tp-o.e)/Math.abs(o.e-o.sl):-1;o.usd=win?Math.abs(o.tp-o.e):-Math.abs(o.e-o.sl);return true}
 function simTrades(A,bs){
-  const tr=[];let prev='wait',open=null;
+  // main signals; plus (separately, experimental) re-entry: after a signal hits its target, re-enter if price comes back to that signal's entry within RE_WIN bars
+  const tr=[],rt=[];let prev='wait',open=null,pend=null,ro=null;
   for(let i=60;i<A.n;i++){
     const b=bs[i];
-    if(open){const buy=open.act==='buy',hitSL=buy?b.l<=open.sl:b.h>=open.sl,hitTP=buy?b.h>=open.tp:b.l<=open.tp;
-      if(hitSL||hitTP){const win=hitTP&&!hitSL;open.res=win?'win':'loss';open.xi=i;open.R=win?Math.abs(open.tp-open.e)/Math.abs(open.e-open.sl):-1;open.usd=win?Math.abs(open.tp-open.e):-Math.abs(open.e-open.sl);tr.push(open);open=null}}
+    if(open&&closeHit(open,b,i)){tr.push(open);if(open.res==='win')pend={act:open.act,e:open.e,x:i};open=null}
+    if(ro&&closeHit(ro,b,i)){rt.push(ro);ro=null}
+    else if(!ro&&pend&&i>pend.x){const buy=pend.act==='buy';
+      if(open||i-pend.x>=RE_WIN)pend=null;
+      else if((buy?b.l<=pend.e:b.h>=pend.e)&&trendOk(A,i-1,pend.act)){const x=atrPlan(pend.e,A.atr[i-1]||pend.e*.002,pend.act);ro={act:pend.act,t:b.t,ei:i,e:pend.e,sl:x.sl,tp:x.tp1,re:1};pend=null}}
     const a=rawAct(scoreAt(A,i));
-    if(!open&&a!==prev&&a!=='wait'){const pl=tradePlan(A,i,a);if(pl)open={act:a,t:b.t,ei:i,e:A.c[i],...pl}}
+    if(!open&&a!==prev&&a!=='wait'){const pl=tradePlan(A,i,a);if(pl){open={act:a,t:b.t,ei:i,e:A.c[i],...pl};pend=null}}
     prev=a;
   }
-  return{tr,open};
+  const i=A.n-1;if(pend&&(i-pend.x>=RE_WIN||!trendOk(A,i,pend.act)))pend=null;
+  if(pend){const x=atrPlan(pend.e,A.atr[i]||pend.e*.002,pend.act);pend.sl=x.sl;pend.tp=x.tp1}
+  return{tr,open,rt,ro,pend};
 }
 function backtest(bs){const save=bars;bars=bs;const A=analyse();bars=save;return simTrades(A,bs)}
 function sumStats(tr){const w=tr.filter(t=>t.res==='win').length,n=tr.length,R=tr.reduce((s,t)=>s+t.R,0),usd=tr.reduce((s,t)=>s+t.usd,0);return{n,w,l:n-w,wr:n?w/n*100:0,avgR:n?R/n:0,R,usd}}
@@ -516,13 +530,13 @@ function showFw(){if(!fw)return;const nm={...tfName,plan:'แผนราคา�
 }
 let journal=ls.get('journal')||[];
 function trackTrade(k,o){
-  if(!o||k==='1m')return;const id=k+':'+o.t;if(journal.some(t=>t.id===id))return;const buy=o.act==='buy';
-  journal.push({id,t:o.t*1000,tf:k,act:o.act,e:o.e,sl:o.sl,tp:o.tp,res:'open'});journal=journal.slice(-200);ls.set('journal',journal);showJournal();
-  if(Date.now()/1000-o.t<3*TF[k].iv)notify(`สัญญาณ${buy?'เข้าซื้อ':'ขาย'} กราฟ ${tfName[k]}`,`${buy?'เข้าซื้อ':'ขาย'}ที่ ${wb(o.e)} · ${buy?'ขายทำกำไรที่':'เป้า'} ${wb(o.tp)} · ตัดขาดทุนที่ ${wb(o.sl)}`);
+  if(!o||k==='1m')return;const id=k+(o.re?':re:':':')+o.t;if(journal.some(t=>t.id===id))return;const buy=o.act==='buy';
+  journal.push({id,t:o.t*1000,tf:k,act:o.act,e:o.e,sl:o.sl,tp:o.tp,res:'open',...(o.re?{re:1}:{})});journal=journal.slice(-200);ls.set('journal',journal);showJournal();
+  if(Date.now()/1000-o.t<3*TF[k].iv)notify(`${o.re?'ถึงจุดเข้าซ้ำ':'สัญญาณ'}${buy?(o.re?'ซื้อ':'เข้าซื้อ'):'ขาย'} กราฟ ${tfName[k]}`,`${buy?'เข้าซื้อ':'ขาย'}ที่ ${wb(o.e)} · ${buy?'ขายทำกำไรที่':'เป้า'} ${wb(o.tp)} · ตัดขาดทุนที่ ${wb(o.sl)}`);
 }
 async function scanAll(){for(const k of ['5m','15m','1h','1d','1wk']){if(k===tf)continue;
   try{const d=await j(`chart?symbol=xau&range=${TF[k].range}&interval=${TF[k].interval}`);const bs=(d.points||[]).filter(p=>p&&isFinite(p.c)&&isFinite(p.o)).map(p=>({t:p.t,o:+p.o,h:+p.h,l:+p.l,c:+p.c}));if(bs.length<160)continue;
-    const sb=bars,st=tf;bars=bs;tf=k;let T;try{T=simTrades(analyse(),bs)}finally{bars=sb;tf=st}trackTrade(k,T.open)}catch(e){}}}
+    const sb=bars,st=tf;bars=bs;tf=k;let T;try{T=simTrades(analyse(),bs)}finally{bars=sb;tf=st}trackTrade(k,T.open);trackTrade(k,T.ro)}catch(e){}}}
 function resolveJournal(p){
   let ch=false;for(const t of journal){if(t.res!=='open')continue;const buy=t.act==='buy';
     if(buy?p<=t.sl:p>=t.sl){t.res='loss';t.R=-1;t.usd=-Math.abs(t.e-t.sl);t.end=Date.now();ch=true;notify(buy?'ถึงจุดตัดขาดทุน ควรขายออก':'สัญญาณขายโดนตัดขาดทุน',`กราฟ ${tfName[t.tf]||t.tf}: ${buy?'ซื้อ':'ขาย'}ที่ ${wb(t.e)} ตอนนี้ ${wb(p)}`)}
@@ -532,7 +546,7 @@ function resolveJournal(p){
 function showJournal(){
   const done=journal.filter(t=>t.res!=='open'),s=sumStats(done),op=journal.filter(t=>t.res==='open').length;
   $('jSum').textContent=journal.length?`บันทึกจริง ${journal.length} สัญญาณ · ปิดแล้ว ${s.n} (ถูก ${s.w} ผิด ${s.l}${s.n?' · แม่น '+fmt(s.wr,0)+'%':''}) · ยังเปิดอยู่ ${op}`:'ยังไม่มีสัญญาณที่บันทึก แอปจะบันทึกเองเมื่อเกิดสัญญาณซื้อหรือขาย';
-  $('jBody').innerHTML=journal.slice(-15).reverse().map(t=>`<tr><td>${new Date(t.t).toLocaleString('th-TH',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}</td><td>${tfName[t.tf]||t.tf}</td><td class="${t.act==='buy'?'u-t':'d-t'}">${t.act==='buy'?'ซื้อ':'ขาย'} ${fmt(t.e)}</td><td>${t.res==='open'?'รอผล':t.res==='win'?'<span class="u-t">ถึงเป้า</span>':'<span class="d-t">ตัดขาดทุน</span>'}</td></tr>`).join('');
+  $('jBody').innerHTML=journal.slice(-15).reverse().map(t=>`<tr><td>${new Date(t.t).toLocaleString('th-TH',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}</td><td>${tfName[t.tf]||t.tf}</td><td class="${t.act==='buy'?'u-t':'d-t'}">${t.act==='buy'?'ซื้อ':'ขาย'}${t.re?'ซ้ำ':''} ${fmt(t.e)}</td><td>${t.res==='open'?'รอผล':t.res==='win'?'<span class="u-t">ถึงเป้า</span>':'<span class="d-t">ตัดขาดทุน</span>'}</td></tr>`).join('');
 }
 $('jClear').onclick=()=>{journal=[];ls.set('journal',[]);showJournal()};
 showJournal();setTimeout(runBt,4000);setTimeout(showBt,20000);
