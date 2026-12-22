@@ -138,11 +138,18 @@ def plan_trades(bs):
     return out
 
 
+def fetched_at(tf):
+    """When this timeframe's candles were last downloaded; a bar still forming then is not closed in the file."""
+    p = os.path.join(DIR, "meta.json")
+    meta = json.load(open(p)) if os.path.exists(p) else {}
+    return meta.get(tf) or meta.get("fetched") or time.time()
+
+
 def load(tf):
     p = os.path.join(DIR, tf + ".json")
     if not os.path.exists(p):
         return []
-    now = time.time()
+    now = fetched_at(tf)
     return [b for b in json.load(open(p)) if b[0] + IV.get(tf, 3600) <= now]  # closed candles only
 
 

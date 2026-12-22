@@ -1,10 +1,10 @@
 name: Thai gold price
 on:
   schedule:
-    - cron: "*/5 1-12 * * *"   # every 5 min, 08:00-19:59 Bangkok time
-    - cron: "7 13-23,0 * * *"  # hourly at night (news calendar)
+    - cron: "*/5 * * * *"  # asks for every 5 min; GitHub really runs it about every 35-60 min
   workflow_dispatch:
   push:
+    branches: [main]
     paths: ["scripts/*.py", ".github/workflows/thai-gold.yml"]
 permissions:
   contents: write
@@ -15,11 +15,20 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}  # newest commit, so a queued run sees the alerts already sent
       - run: python3 scripts/fetch_th.py || echo 'thai price fetch failed'
       - run: python3 scripts/fetch_events.py
       - run: python3 scripts/snapshot.py || echo 'snapshot failed'
       - run: python3 scripts/signal_log.py || echo "signal log failed"
+      - name: Telegram alerts
+        run: python3 scripts/telegram_alert.py || echo "::warning::telegram alerts failed"
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          DRY_RUN: ${{ github.ref != 'refs/heads/main' && '1' || '' }}
       - name: Commit if changed
+        if: github.ref == 'refs/heads/main'
         run: |
           git config user.name "gold-bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
