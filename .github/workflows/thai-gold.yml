@@ -25,6 +25,7 @@ jobs:
       - run: python3 scripts/fetch_events.py
         if: env.ARCHIVE
       - run: python3 scripts/snapshot.py || echo 'snapshot failed'
+      - run: python3 scripts/paper.py || echo '::warning::paper portfolio failed'
       - run: python3 scripts/signal_log.py || echo "signal log failed"
       - name: Telegram alerts
         run: python3 scripts/telegram_alert.py || echo "::warning::telegram alerts failed"
