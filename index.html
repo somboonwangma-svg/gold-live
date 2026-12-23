@@ -60,7 +60,8 @@ main{padding:0 12px 40px}
 button,.btn{font:inherit;text-decoration:none;display:inline-flex;align-items:center;font-size:16px;min-height:44px;padding:8px 14px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer;flex:none}
 button.on,button.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 button:focus-visible,input:focus-visible{outline:3px solid var(--gold2);outline-offset:2px}
-#chart{width:100%;height:460px;display:block;touch-action:pan-y}
+#chart{width:100%;height:460px;display:block;touch-action:pan-y;cursor:grab;user-select:none;-webkit-user-select:none}#chart.drag{cursor:grabbing}
+#hist{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:46px;font-size:14px;color:var(--mute)}#hist button[hidden]{display:none}
 svg .hl{paint-order:stroke;stroke:var(--bg);stroke-width:3px;stroke-linejoin:round}
 #tdnote{font-size:13.5px;line-height:1.55;margin:6px 0 2px;color:var(--mute)}#tdnote b{font-weight:700}
 #tip{font-size:14px;color:var(--mute);min-height:22px}
@@ -95,6 +96,7 @@ footer a{color:var(--blue)}
 </div>
 <div class="card" data-tab="chart">
 <div class="row" style="margin:0 0 6px;justify-content:flex-end"><button id="tdTog" aria-pressed="true">ซ่อนเส้นเข้า/ออก</button><button id="plTog" aria-pressed="false">แสดงเส้นราคาซื้อ/ขาย</button></div>
+<div id="hist"><span id="histT"></span><button id="toNow" hidden>ไปล่าสุด »</button></div>
 <svg id="chart" role="img" aria-label="กราฟแท่งเทียนราคาทองพร้อม RSI และ MACD"></svg>
 <div id="tdnote"></div>
 <div id="tip">กดปุ่มด้านบนเพื่อแสดงเส้นราคาซื้อ (ซ เขียว) / ขาย (ข แดง) ตามแผน ป้ายราคาอยู่ที่แกนขวา ถ้าอยู่นอกกราฟจะมีลูกศรบอก · แตะกราฟเพื่อดูราคาแต่ละแท่ง · ลูกศร "เข้าซื้อ" คือจุดเข้า · เส้นทองคือราคาเข้า · เขียวประคือเป้าขายทำกำไร · แดงประคือจุดตัดขาดทุน · วงกลม ✓/✗ คือจุดที่ขายออกจริงตามสูตร · เส้นน้ำเงิน EMA20 · ม่วง EMA50 · เขียวประ แนวรับ · แดงประ แนวต้าน</div>
@@ -240,9 +242,11 @@ function signals(A){
 const tlabel=t=>{const d=new Date(t*1000);return TF[tf].fmt==='t'?d.toLocaleString('th-TH',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):d.toLocaleDateString('th-TH',{day:'numeric',month:'short',year:'2-digit'})};
 const tfName={'1m':'1 นาที','5m':'5 นาที','15m':'15 นาที','1h':'1 ชม.','1d':'รายวัน','1wk':'รายสัปดาห์'};
 
+// viewT = time of the last visible bar while looking back; null = follow the latest bar
+let viewT=null,CH=null,VW=null;
 function render(){
   const svg=$('chart');
-  if(bars.length<30){svg.innerHTML='<text x="12" y="40" fill="currentColor" font-size="15">กำลังโหลดกราฟ…</text>';return}
+  if(bars.length<30){CH=VW=null;histBar();svg.innerHTML='<text x="12" y="40" fill="currentColor" font-size="15">กำลังโหลดกราฟ…</text>';return}
   const A=analyse(),S=signals(A);
   const D=decide(A);
   if(D){const nm={buy:'ซื้อ',sell:'ขาย',wait:'รอ'}[D.act];$('act').textContent=nm;$('act').className=D.act;
@@ -254,20 +258,31 @@ function render(){
   $('sig').innerHTML=S.out.map(o=>`<div class="${o.c}"><small>${o.t}</small><b>${o.v}</b><small>${o.d}</small></div>`).join('');
   $('summary').textContent=S.sum;
   zones(A);
+  const TD=tf!=='1m'&&A.n>60?simTrades(A,bars):{tr:[],open:null,rt:[],ro:null,pend:null};try{trackTrade(tf,TD.open);trackTrade(tf,TD.ro)}catch(e){}
+  CH={A,D,TD:showTD?TD:{tr:[],open:null,rt:[],ro:null,pend:null}};draw();
+}
+function draw(){
+  if(!CH)return;const svg=$('chart'),A0=CH.A,D=CH.D,T0=CH.TD;
   const W=svg.clientWidth||360,Hh=460,L=4,R=tb(1000)?70:62,P1=[8,272],P2=[290,362],P3=[380,452];
-  const show=Math.min(A.n,Math.max(30,Math.floor((W-L-R)/6))),st=A.n-show,step=(W-L-R)/show,X=i=>L+(i-st+.5)*step;
-  const PL=[];{const pc=A.c[A.n-1];let zb=null,zs=null;try{zb=modelZone('b',pc);zs=modelZone('s',pc)}catch(e){}
+  const show=Math.min(A0.n,Math.max(30,Math.floor((W-L-R)/6)));
+  let en=A0.n;if(viewT!=null){while(en>show&&bars[en-1].t>viewT)en--;if(en===A0.n)viewT=null}
+  const live=en===A0.n,cut=a=>a.slice(0,en);
+  const A=live?A0:{...A0,n:en,c:cut(A0.c),H:cut(A0.H),L:cut(A0.L),f:cut(A0.f),s:cut(A0.s),r:cut(A0.r),m:{m:cut(A0.m.m),sg:cut(A0.m.sg),h:cut(A0.m.h)}};
+  // looking back: hide trades entered later, and leave trades that close later still running at the right edge
+  const back=(t,o)=>[...t,...(o?[o]:[])].filter(t=>t.ei<en).map(t=>t.xi>=en?{...t,xi:undefined,res:undefined}:t);
+  const TD=live?T0:{tr:back(T0.tr,T0.open),rt:back(T0.rt,T0.ro)},OT=live?T0.open:null,RO=live?T0.ro:null,PE=live?T0.pend:null;
+  const st=A.n-show,step=(W-L-R)/show,X=i=>L+(i-st+.5)*step;
+  const PL=[];{const pc=A0.c[A0.n-1];let zb=null,zs=null;try{zb=modelZone('b',pc);zs=modelZone('s',pc)}catch(e){}
     if(D&&D.plan){const b=D.act==='buy';PL.push({v:D.p,t:(b?'ซื้อตอนนี้ ':'ขายตอนนี้ '),c:b?'var(--up)':'var(--dn)',w:2,main:1},{v:D.plan.sl,t:'ตัดขาดทุน ',c:'var(--dn)',w:1},{v:D.plan.tp1,t:'เป้า 1 ',c:'var(--up)',w:1})}
     if(zb)PL.push({v:zb.e,t:'ซื้อเมื่อทะลุ ',c:'var(--up)',w:2,main:1},{v:zb.sl,t:'SL ซื้อ ',c:'var(--up)',w:1,dash:1},{v:zb.tp,t:'เป้าซื้อ ',c:'var(--up)',w:1,dash:1});
     if(zs)PL.push({v:zs.e,t:'ขายเมื่อหลุด ',c:'var(--dn)',w:2,main:1},{v:zs.sl,t:'SL ขาย ',c:'var(--dn)',w:1,dash:1},{v:zs.tp,t:'เป้าขาย ',c:'var(--dn)',w:1,dash:1})}
-  const TD=tf!=='1m'&&A.n>60?simTrades(A,bars):{tr:[],open:null,rt:[],ro:null,pend:null},OT=showTD?TD.open:null,RO=showTD?TD.ro:null,PE=showTD?TD.pend:null;try{trackTrade(tf,TD.open);trackTrade(tf,TD.ro)}catch(e){}if(!showTD){TD.tr=[];TD.rt=[]}
-  const vis=[...A.H.slice(st),...A.L.slice(st),A.lv.sup,A.lv.res,...A.f.slice(st),...A.s.slice(st),...(OT?[OT.e,OT.sl,OT.tp]:[]),...(RO?[RO.e,RO.sl,RO.tp]:[]),...(PE?[PE.e]:[])].filter(v=>v!=null);
+  const vis=[...A.H.slice(st),...A.L.slice(st),...(live?[A.lv.sup,A.lv.res]:[]),...A.f.slice(st),...A.s.slice(st),...(OT?[OT.e,OT.sl,OT.tp]:[]),...(RO?[RO.e,RO.sl,RO.tp]:[]),...(PE?[PE.e]:[])].filter(v=>v!=null);
   let lo=Math.min(...vis),hi=Math.max(...vis);const pd=(hi-lo)*.05||1;lo-=pd;hi+=pd;
   const Y=v=>P1[1]-(v-lo)/(hi-lo)*(P1[1]-P1[0]);
   const path=(a,y)=>{let d='',pen=0;for(let i=st;i<A.n;i++){if(a[i]==null){pen=0;continue}d+=(pen?'L':'M')+X(i).toFixed(1)+','+y(a[i]).toFixed(1);pen=1}return d};
   let g='';
   for(let k=0;k<=4;k++){const v=lo+(hi-lo)*k/4;g+=`<line x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${W-R+4}" y="${Y(v)+4}" font-size="11" fill="var(--mute)">${fmt(v,0)}</text>${tb(v)?`<text x="${W-R+4}" y="${Y(v)+17}" font-size="10" fill="var(--gold2)">${tb(v)}</text>`:''}`}
-  g+=`<line x1="${L}" x2="${W-R}" y1="${Y(A.lv.sup)}" y2="${Y(A.lv.sup)}" stroke="var(--up)" stroke-dasharray="5 4"/><line x1="${L}" x2="${W-R}" y1="${Y(A.lv.res)}" y2="${Y(A.lv.res)}" stroke="var(--dn)" stroke-dasharray="5 4"/>`;
+  if(live)g+=`<line x1="${L}" x2="${W-R}" y1="${Y(A.lv.sup)}" y2="${Y(A.lv.sup)}" stroke="var(--up)" stroke-dasharray="5 4"/><line x1="${L}" x2="${W-R}" y1="${Y(A.lv.res)}" y2="${Y(A.lv.res)}" stroke="var(--dn)" stroke-dasharray="5 4"/>`;
   let plab='';if(showPL){for(const x of PL.filter(x=>x.main)){const lab=(x.c.includes('up')?'ซ ':'ข ')+fmt(x.v,0);
     if(x.v>=lo&&x.v<=hi){const y=Y(x.v);g+=`<line x1="${L}" x2="${W-R}" y1="${y}" y2="${y}" stroke="${x.c}" stroke-width="1" opacity=".75"/>`;
       plab+=`<rect x="${W-R+1}" y="${y-9}" width="${R-2}" height="18" rx="4" fill="${x.c}"/><text x="${W-R+4}" y="${y+4}" font-size="10.5" font-weight="700" fill="#fff">${lab}</text>`}
@@ -290,7 +305,7 @@ function render(){
     if(OT){const b=OT.act==='buy';for(const [v,lab,c] of [[OT.tp,(b?'ขาย ':'เป้า ')+fmt(OT.tp,0),'var(--up)'],[OT.e,(b?'เข้า ':'ขาย ')+fmt(OT.e,0),'var(--gold2)'],[OT.sl,'SL '+fmt(OT.sl,0),'var(--dn)']]){const y=Y(v);if(v===OT.e&&Math.abs(y-Y(A.c[A.n-1]))<22)continue;
       plab+=`<rect x="${W-R+1}" y="${y-8}" width="${R-2}" height="16" rx="4" fill="${c}"/><text x="${W-R+4}" y="${y+4}" font-size="10" font-weight="700" fill="var(--bg)">${lab}</text>`}}}
   g+=`<path d="${path(A.f,Y)}" fill="none" stroke="var(--blue)" stroke-width="1.4"/><path d="${path(A.s,Y)}" fill="none" stroke="var(--violet)" stroke-width="1.4"/>`;
-  const p=A.c[A.n-1];g+=`<line x1="${L}" x2="${W-R}" y1="${Y(p)}" y2="${Y(p)}" stroke="var(--gold2)" stroke-dasharray="2 2"/><rect x="${W-R+1}" y="${Y(p)-10}" width="${R-2}" height="${tb(p)?34:20}" rx="4" fill="var(--gold2)"/><text x="${W-R+4}" y="${Y(p)+4}" font-size="11" font-weight="700" fill="var(--bg)">${fmt(p,1)}</text>${tb(p)?`<text x="${W-R+4}" y="${Y(p)+18}" font-size="10.5" font-weight="700" fill="var(--bg)">${tb(p)}</text>`:''}`;
+  const p=A0.c[A0.n-1];if(p>=lo&&p<=hi)g+=`<line x1="${L}" x2="${W-R}" y1="${Y(p)}" y2="${Y(p)}" stroke="var(--gold2)" stroke-dasharray="2 2"/><rect x="${W-R+1}" y="${Y(p)-10}" width="${R-2}" height="${tb(p)?34:20}" rx="4" fill="var(--gold2)"/><text x="${W-R+4}" y="${Y(p)+4}" font-size="11" font-weight="700" fill="var(--bg)">${fmt(p,1)}</text>${tb(p)?`<text x="${W-R+4}" y="${Y(p)+18}" font-size="10.5" font-weight="700" fill="var(--bg)">${tb(p)}</text>`:''}`;
   const RY=v=>P2[1]-v/100*(P2[1]-P2[0]);
   g+=`<text x="${L}" y="${P2[0]-4}" font-size="11" fill="var(--mute)">RSI ${fmt(A.r[A.n-1],1)}</text><rect x="${L}" y="${RY(70)}" width="${W-L-R}" height="${RY(30)-RY(70)}" fill="var(--gold)" opacity=".12"/>`;
   [30,70].forEach(v=>g+=`<line x1="${L}" x2="${W-R}" y1="${RY(v)}" y2="${RY(v)}" stroke="var(--line)"/><text x="${W-R+4}" y="${RY(v)+4}" font-size="11" fill="var(--mute)">${v}</text>`);
@@ -302,15 +317,53 @@ function render(){
     g+=`<path d="${path(A.m.m,MY)}" fill="none" stroke="var(--blue)" stroke-width="1.2"/><path d="${path(A.m.sg,MY)}" fill="none" stroke="var(--dn)" stroke-width="1"/>`}
   g+=`<text x="${L}" y="${Hh-1}" font-size="11" fill="var(--mute)">${tlabel(bars[st].t)}</text><text x="${W-R}" y="${Hh-1}" font-size="11" fill="var(--mute)" text-anchor="end">${tlabel(bars[A.n-1].t)}</text>`;
   g+=plab;
-  {const n=TD.tr.filter(t=>t.xi>=st),w=n.filter(t=>t.res==='win').length,el=$('tdnote');
+  {const n=TD.tr.filter(t=>t.xi>=st),w=n.filter(t=>t.res==='win').length,el=$('tdnote'),OT=T0.open,RO=T0.ro,PE=T0.pend;
     el.innerHTML=!showTD?'':tf==='1m'?'กราฟ 1 นาทีไม่แสดงเส้นเข้า/ออก (ทดสอบแล้วขาดทุน) ให้ดูกราฟ 5 นาทีขึ้นไป':
       (OT?`<b class="${OT.act==='buy'?'u-t':'d-t'}">ตอนนี้: สัญญาณ${OT.act==='buy'?'ซื้อ':'ขาย'}ที่ ${wb(OT.e)}</b> · ${OT.act==='buy'?'ขายทำกำไรที่':'เป้าที่'} ${wb(OT.tp)} · ตัดขาดทุนที่ ${wb(OT.sl)}<br>`:RO?`<b class="${RO.act==='buy'?'u-t':'d-t'}">ตอนนี้: เข้าซ้ำ${RO.act==='buy'?'ซื้อ':'ขาย'}ที่ ${wb(RO.e)}</b> · ${RO.act==='buy'?'ขายทำกำไรที่':'เป้าที่'} ${wb(RO.tp)} · ตัดขาดทุนที่ ${wb(RO.sl)}<br>`:'ตอนนี้ยังไม่มีสัญญาณค้างอยู่ รอลูกศรสัญญาณใหม่บนกราฟ<br>')+
-      (PE&&!OT?`<b>จุดเข้าซ้ำ: ${PE.act==='buy'?'ซื้อ':'ขาย'}ซ้ำถ้าราคา${PE.act==='buy'?'ย่อลง':'เด้งขึ้น'}มาที่ ${wb(PE.e)}</b> (จุดเข้าเดิมที่เพิ่งถึงเป้า) · เป้า ${wb(PE.tp)} · ตัดขาดทุน ${wb(PE.sl)} · ใช้ได้อีก ${RE_WIN-(A.n-1-PE.x)} แท่ง<br>`:'')+
+      (PE&&!OT?`<b>จุดเข้าซ้ำ: ${PE.act==='buy'?'ซื้อ':'ขาย'}ซ้ำถ้าราคา${PE.act==='buy'?'ย่อลง':'เด้งขึ้น'}มาที่ ${wb(PE.e)}</b> (จุดเข้าเดิมที่เพิ่งถึงเป้า) · เป้า ${wb(PE.tp)} · ตัดขาดทุน ${wb(PE.sl)} · ใช้ได้อีก ${RE_WIN-(A0.n-1-PE.x)} แท่ง<br>`:'')+
       (n.length?`ในกราฟนี้ ${n.length} ครั้ง ถึงเป้า ${w} ครั้ง · `:'')+'เส้นเข้าซ้ำยังเป็นสูตรทดลอง (ย้อนหลังน้อยครั้ง) · '+'🔔 แอปจะแจ้งเตือนเมื่อมีจุดเข้าซื้อใหม่ เมื่อถึงเป้าขายทำกำไร และเมื่อถึงจุดตัดขาดทุน ทุกไทม์เฟรม (ขณะเปิดแอปไว้)<br>⚠️ เส้นเหล่านี้เป็นสัญญาณจากสูตรคำนวณ ไม่ใช่การรับประกันกำไร ราคาจริงอาจกระโดดผ่านจุดตัดขาดทุนได้'}
   g+=`<line id="cross" x1="0" x2="0" y1="${P1[0]}" y2="${P3[1]}" stroke="var(--mute)" stroke-dasharray="2 3" visibility="hidden"/>`;
   svg.setAttribute('viewBox',`0 0 ${W} ${Hh}`);svg.innerHTML=g;
-  svg.onpointermove=svg.onpointerdown=e=>{const b=svg.getBoundingClientRect(),x=(e.clientX-b.left)*W/b.width;let i=Math.floor(st+(x-L)/step);i=Math.max(st,Math.min(A.n-1,i));const c=$('cross');c.setAttribute('x1',X(i));c.setAttribute('x2',X(i));c.setAttribute('visibility','visible');const k=bars[i];
-    $('tip').textContent=`${tlabel(k.t)} · เปิด ${fmt(k.o)} สูง ${fmt(k.h)} ต่ำ ${fmt(k.l)} ปิด ${fmt(k.c)}${tb(k.c)?' ('+tb(k.c)+')':''} · RSI ${fmt(A.r[i],1)}`};
+  VW={A,st,en,show,step,X,L,W,n:A0.n};histBar();
+}
+function histBar(){
+  const back=VW&&VW.en<VW.n;$('toNow').hidden=!back;
+  $('histT').textContent=!VW?'':back?`ดูย้อนหลัง ${tlabel(bars[VW.st].t)} – ${tlabel(bars[VW.en-1].t)}${VW.st===0?' (เก่าสุดแล้ว)':''}`:'ลากกราฟไปทางขวาเพื่อดูราคาย้อนหลัง';
+}
+function showCross(e){
+  if(!VW)return;const {A,st,step,X,L,W}=VW,b=$('chart').getBoundingClientRect(),x=(e.clientX-b.left)*W/b.width,i=Math.max(st,Math.min(A.n-1,Math.floor(st+(x-L)/step))),c=$('cross'),k=bars[i];if(!c||!k)return;
+  c.setAttribute('x1',X(i));c.setAttribute('x2',X(i));c.setAttribute('visibility','visible');
+  $('tip').textContent=`${tlabel(k.t)} · เปิด ${fmt(k.o)} สูง ${fmt(k.h)} ต่ำ ${fmt(k.l)} ปิด ${fmt(k.c)}${tb(k.c)?' ('+tb(k.c)+')':''} · RSI ${fmt(A.r[i],1)}`;
+}
+// move the view so that it ends just before bar index `to`; returns false at either end
+function panTo(to){
+  if(!VW)return false;const en=Math.max(VW.show,Math.min(VW.n,Math.round(to)));
+  if(en!==VW.en){viewT=en>=VW.n?null:bars[en-1].t;draw()}
+  return to>VW.show&&to<VW.n;
+}
+{
+  const svg=$('chart');let drag=null,glide=0,wheel=0;
+  const stop=()=>{cancelAnimationFrame(glide);glide=0};
+  svg.addEventListener('pointerdown',e=>{
+    stop();if(!VW||!e.isPrimary||e.button)return;
+    svg.setPointerCapture(e.pointerId);drag={x:e.clientX,en:VW.en,on:false,lx:e.clientX,lt:e.timeStamp,v:0};showCross(e)});
+  svg.addEventListener('pointermove',e=>{
+    if(!e.isPrimary)return;if(!drag){if(e.pointerType==='mouse')showCross(e);return}
+    const dx=e.clientX-drag.x;if(!drag.on&&Math.abs(dx)<8)return;
+    if(!drag.on){drag.on=true;drag.x=e.clientX;svg.classList.add('drag')}
+    const dt=e.timeStamp-drag.lt;if(dt>0){drag.v=.6*drag.v+.4*(e.clientX-drag.lx)/dt;drag.lx=e.clientX;drag.lt=e.timeStamp}
+    if(VW)panTo(drag.en-(e.clientX-drag.x)/VW.step)});
+  const end=e=>{
+    if(!drag||!e.isPrimary)return;const d=drag;drag=null;svg.classList.remove('drag');
+    if(!d.on||!VW||e.type!=='pointerup'||e.timeStamp-d.lt>80||Math.abs(d.v)<.3||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+    let v=d.v,pos=VW.en,last=performance.now();
+    const f=now=>{const dt=Math.min(50,Math.max(0,now-last));last=now;if(!VW)return;pos-=v*dt/VW.step;v*=Math.exp(-dt/325);if(panTo(pos)&&Math.abs(v)>.03)glide=requestAnimationFrame(f)};
+    glide=requestAnimationFrame(f)};
+  svg.addEventListener('pointerup',end);svg.addEventListener('pointercancel',end);
+  svg.addEventListener('wheel',e=>{
+    const d=e.shiftKey?e.deltaX||e.deltaY:e.deltaX;if(!VW||!d||!e.shiftKey&&Math.abs(e.deltaX)<=Math.abs(e.deltaY))return;
+    e.preventDefault();stop();wheel+=d/VW.step;const k=Math.trunc(wheel);if(k){wheel-=k;panTo(VW.en+k)}},{passive:false});
+  $('toNow').onclick=()=>{stop();viewT=null;draw()};
 }
 
 async function j(path){const r=await fetch(API+path,{cache:'no-store'});if(!r.ok)throw new Error(r.status);return r.json()}
@@ -433,7 +486,7 @@ $('install').onclick=async()=>{if(!dip)return;dip.prompt();await dip.userChoice;
 {const V='__APPVER__';if(!V.startsWith('__'))$('appVer').textContent='v'+V+' (แอป Android)'}
 if(window.Capacitor){const ic=document.getElementById('instCard');if(ic)ic.style.display='none'}else if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 
-function setTf(k){tf=k;zKey='';ls.set('tf',k);lastVerdict=null;document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.k===k));bars=[];render();loadBars()}
+function setTf(k){tf=k;viewT=null;zKey='';ls.set('tf',k);lastVerdict=null;document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.k===k));bars=[];render();loadBars()}
 document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>setTf(b.dataset.k));
 let showPL=!!ls.get('showPL');const plT=()=>{$('plTog').textContent=showPL?'ซ่อนเส้นราคาซื้อ/ขาย':'แสดงเส้นราคาซื้อ/ขาย';$('plTog').setAttribute('aria-pressed',showPL)};plT();
 let showTD=ls.get('showTD')!==false;const tdT=()=>{$('tdTog').textContent=showTD?'ซ่อนเส้นเข้า/ออก':'แสดงเส้นเข้า/ออก';$('tdTog').setAttribute('aria-pressed',showTD)};tdT();
