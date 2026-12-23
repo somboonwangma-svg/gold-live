@@ -97,7 +97,7 @@ footer a{color:var(--blue)}
 <div class="row" style="margin:0 0 6px;justify-content:flex-end"><button id="tdTog" aria-pressed="true">ซ่อนเส้นเข้า/ออก</button><button id="plTog" aria-pressed="false">แสดงเส้นราคาซื้อ/ขาย</button></div>
 <svg id="chart" role="img" aria-label="กราฟแท่งเทียนราคาทองพร้อม RSI และ MACD"></svg>
 <div id="tdnote"></div>
-<div id="tip">กดปุ่มด้านบนเพื่อแสดงเส้นราคาซื้อ (ซ เขียว) / ขาย (ข แดง) ตามแผน ป้ายราคาอยู่ที่แกนขวา ถ้าอยู่นอกกราฟจะมีลูกศรบอก · แตะกราฟเพื่อดูราคาแต่ละแท่ง · ลูกศร "เข้าซื้อ" คือจุดเข้า · เส้นทองคือราคาเข้า · เขียวประคือเป้าขายทำกำไร · แดงประคือจุดตัดขาดทุน · วงกลม ✓/✗ คือจุดที่ขายออกจริงตามสูตร · เส้นน้ำเงิน EMA20 · ม่วง EMA50 · เขียวประ แนวรับ · แดงประ แนวต้าน</div>
+<div id="tip">กดปุ่มด้านบนเพื่อแสดงเส้นราคาซื้อ (ซ เขียว) / ขาย (ข แดง) ตามแผน ป้ายราคาอยู่ที่แกนขวา ถ้าอยู่นอกกราฟจะมีลูกศรบอก · แตะกราฟเพื่อดูราคาแต่ละแท่ง · ลูกศรพร้อมคำว่า "เข้าซื้อ/เข้าขาย" และราคา คือจุดเข้า · จุดทองบนเส้นทองคือราคาเข้า · เขียวประคือเป้าขายทำกำไร · แดงประคือจุดตัดขาดทุน · วงกลม ✓/✗ คือจุดที่ขายออกจริงตามสูตร · เส้นน้ำเงิน EMA20 · ม่วง EMA50 · เขียวประ แนวรับ · แดงประ แนวต้าน</div>
 <div class="sig" id="sig"></div>
 <p id="summary"></p>
 </div>
@@ -276,18 +276,22 @@ function render(){
     plab+=`<rect x="${W-R+1}" y="${y-8}" width="${R-2}" height="16" rx="4" fill="var(--gold2)" opacity=".85"/><text x="${W-R+4}" y="${y+4}" font-size="10" font-weight="700" fill="var(--bg)">ซ้ำ ${fmt(PE.e,0)}</text>`}
   const bw=Math.max(1,step*.65);
   for(let i=st;i<A.n;i++){const b=bars[i],up=b.c>=b.o,col=up?'var(--up)':'var(--dn)';g+=`<line x1="${X(i)}" x2="${X(i)}" y1="${Y(b.h)}" y2="${Y(b.l)}" stroke="${col}"/><rect x="${X(i)-bw/2}" y="${Y(Math.max(b.o,b.c))}" width="${bw}" height="${Math.max(1,Math.abs(Y(b.o)-Y(b.c)))}" fill="${col}"/>`}
-  if(TD.tr.length||OT||TD.rt.length||RO){g+=`<defs><clipPath id="pc"><rect x="${L}" y="${P1[0]}" width="${W-L-R}" height="${P1[1]-P1[0]}"/></clipPath></defs><g clip-path="url(#pc)">`;for(const t of [...TD.tr,...(OT?[OT]:[]),...TD.rt,...(RO?[RO]:[])]){const xi=t.xi??A.n-1;if(xi<st)continue;
+  if(TD.tr.length||OT||TD.rt.length||RO){g+=`<defs><clipPath id="pc"><rect x="${L}" y="${P1[0]}" width="${W-L-R}" height="${P1[1]-P1[0]}"/></clipPath></defs><g clip-path="url(#pc)">`;let tl='';const placed=[],clampY=y=>Math.min(Math.max(y,P1[0]+10),P1[1]-4),
+      put=(x,y,d,h)=>{for(let k=0;k<6&&placed.some(q=>Math.abs(q.x-x)<50&&Math.abs(q.y-y)<h);k++)y=clampY(y+d*h);placed.push({x,y});return y};for(const t of [...TD.tr,...(OT?[OT]:[]),...TD.rt,...(RO?[RO]:[])]){const xi=t.xi??A.n-1;if(xi<st)continue;
       const buy=t.act==='buy',x1=X(Math.max(t.ei,st))-step/2,x2=t.xi==null?W-R:X(xi),ye=Y(t.e),yt=Y(t.tp),ys=Y(t.sl),w=Math.max(1,x2-x1);
       g+=`<rect x="${x1}" y="${Math.min(ye,yt)}" width="${w}" height="${Math.abs(yt-ye)}" fill="var(--up)" opacity=".13"/><rect x="${x1}" y="${Math.min(ye,ys)}" width="${w}" height="${Math.abs(ys-ye)}" fill="var(--dn)" opacity=".13"/>`+
         `<line x1="${x1}" x2="${x2}" y1="${yt}" y2="${yt}" stroke="var(--up)" stroke-width="1.3" stroke-dasharray="4 3"/><line x1="${x1}" x2="${x2}" y1="${ys}" y2="${ys}" stroke="var(--dn)" stroke-width="1.3" stroke-dasharray="4 3"/><line x1="${x1}" x2="${x2}" y1="${ye}" y2="${ye}" stroke="var(--gold2)" stroke-width="1.6"/>`;
-      if(t.ei>=st){const x=X(t.ei),y=buy?Y(bars[t.ei].l)+6:Y(bars[t.ei].h)-6,d=buy?1:-1;
-        g+=`<path d="M${x},${y}l-6,${10*d}h12z" fill="${buy?'var(--up)':'var(--dn)'}"/><text x="${x}" y="${y+22*d+(buy?0:4)}" font-size="10.5" font-weight="700" text-anchor="middle" class="hl" fill="${buy?'var(--up)':'var(--dn)'}">${t.re?'เข้าซ้ำ':buy?'เข้าซื้อ':'ขาย'}</text>`}
+      if(t.ei>=st){const x=X(t.ei),y=buy?Y(bars[t.ei].l)+6:Y(bars[t.ei].h)-6,d=buy?1:-1,col=buy?'var(--up)':'var(--dn)',tx=Math.min(Math.max(x,L+26),W-R-26);
+        g+=`<circle cx="${x}" cy="${ye}" r="3.5" fill="var(--gold2)" stroke="var(--bg)" stroke-width="1.5"/><path d="M${x},${y}l-6,${10*d}h12z" fill="${col}"/>`;
+        const ty=put(tx,clampY(buy?y+24:y-26),d,24);
+        tl+=`<text x="${tx}" y="${ty}" font-size="10.5" font-weight="700" text-anchor="middle" class="hl" fill="${col}">${t.re?(buy?'เข้าซื้อซ้ำ':'เข้าขายซ้ำ'):buy?'เข้าซื้อ':'เข้าขาย'}</text><text x="${tx}" y="${ty+11}" font-size="9.5" font-weight="700" text-anchor="middle" class="hl" fill="var(--gold2)">${fmt(t.e,0)}</text>`}
       if(t.xi!=null){const win=t.res==='win',xp=win?t.tp:t.sl,y=Y(xp),up=xp>t.e,x=Math.min(Math.max(X(xi),L+28),W-R-28),col=win?'var(--up)':'var(--dn)';
         const lab=buy?(win?'ขายทำกำไร':'ขายตัดขาดทุน'):(win?'ปิดกำไร':'ตัดขาดทุน');
-        g+=`<circle cx="${X(xi)}" cy="${y}" r="4" fill="${col}" stroke="var(--bg)" stroke-width="1.5"/><text x="${x}" y="${up?y-7:y+15}" font-size="10" font-weight="700" text-anchor="middle" class="hl" fill="${col}">${win?'✓':'✗'} ${lab}</text>`}}g+='</g>';
-    if(RO&&!OT){const b=RO.act==='buy';for(const [v,lab,c] of [[RO.tp,(b?'ขาย ':'เป้า ')+fmt(RO.tp,0),'var(--up)'],[RO.e,'ซ้ำ '+fmt(RO.e,0),'var(--gold2)'],[RO.sl,'SL '+fmt(RO.sl,0),'var(--dn)']]){const y=Y(v);if(v===RO.e&&Math.abs(y-Y(A.c[A.n-1]))<22)continue;
+        const ly=put(x,clampY(up?y-7:y+15),up?-1:1,13);g+=`<circle cx="${X(xi)}" cy="${y}" r="4" fill="${col}" stroke="var(--bg)" stroke-width="1.5"/>`;tl+=`<text x="${x}" y="${ly}" font-size="10" font-weight="700" text-anchor="middle" class="hl" fill="${col}">${win?'✓':'✗'} ${lab}</text>`}}g+='</g>'+tl;
+    const pY=Y(A.c[A.n-1]),pH=tb(A.c[A.n-1])?34:20,nudge=(v,y)=>Math.abs(y-pY-(pH/2-10))<pH/2+8?(v>A.c[A.n-1]?pY-10-9:pY-10+pH+9):y;
+    if(RO&&!OT){const b=RO.act==='buy';for(const [v,lab,c] of [[RO.tp,(b?'ขาย ':'เป้า ')+fmt(RO.tp,0),'var(--up)'],[RO.e,'ซ้ำ '+fmt(RO.e,0),'var(--gold2)'],[RO.sl,'SL '+fmt(RO.sl,0),'var(--dn)']]){const y=v===RO.e?nudge(v,Y(v)):Y(v);
       plab+=`<rect x="${W-R+1}" y="${y-8}" width="${R-2}" height="16" rx="4" fill="${c}"/><text x="${W-R+4}" y="${y+4}" font-size="10" font-weight="700" fill="var(--bg)">${lab}</text>`}}
-    if(OT){const b=OT.act==='buy';for(const [v,lab,c] of [[OT.tp,(b?'ขาย ':'เป้า ')+fmt(OT.tp,0),'var(--up)'],[OT.e,(b?'เข้า ':'ขาย ')+fmt(OT.e,0),'var(--gold2)'],[OT.sl,'SL '+fmt(OT.sl,0),'var(--dn)']]){const y=Y(v);if(v===OT.e&&Math.abs(y-Y(A.c[A.n-1]))<22)continue;
+    if(OT){const b=OT.act==='buy';for(const [v,lab,c] of [[OT.tp,(b?'ขาย ':'เป้า ')+fmt(OT.tp,0),'var(--up)'],[OT.e,'เข้า '+fmt(OT.e,0),'var(--gold2)'],[OT.sl,'SL '+fmt(OT.sl,0),'var(--dn)']]){const y=v===OT.e?nudge(v,Y(v)):Y(v);
       plab+=`<rect x="${W-R+1}" y="${y-8}" width="${R-2}" height="16" rx="4" fill="${c}"/><text x="${W-R+4}" y="${y+4}" font-size="10" font-weight="700" fill="var(--bg)">${lab}</text>`}}}
   g+=`<path d="${path(A.f,Y)}" fill="none" stroke="var(--blue)" stroke-width="1.4"/><path d="${path(A.s,Y)}" fill="none" stroke="var(--violet)" stroke-width="1.4"/>`;
   const p=A.c[A.n-1];g+=`<line x1="${L}" x2="${W-R}" y1="${Y(p)}" y2="${Y(p)}" stroke="var(--gold2)" stroke-dasharray="2 2"/><rect x="${W-R+1}" y="${Y(p)-10}" width="${R-2}" height="${tb(p)?34:20}" rx="4" fill="var(--gold2)"/><text x="${W-R+4}" y="${Y(p)+4}" font-size="11" font-weight="700" fill="var(--bg)">${fmt(p,1)}</text>${tb(p)?`<text x="${W-R+4}" y="${Y(p)+18}" font-size="10.5" font-weight="700" fill="var(--bg)">${tb(p)}</text>`:''}`;
