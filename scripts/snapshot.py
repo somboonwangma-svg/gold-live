@@ -1,7 +1,7 @@
 """Keep a growing archive of XAU/USD candles per timeframe (used to backtest the app's signal formula)."""
 import json, os, time, urllib.request
 
-TF = {"1m": ("1d", "1m"), "5m": ("5d", "5m"), "15m": ("1mo", "15m"), "1h": ("3mo", "60m"), "1d": ("2y", "1d"), "1wk": ("10y", "1wk")}
+TF = {"1m": ("1d", "1m"), "5m": ("5d", "5m"), "15m": ("1mo", "15m"), "30m": ("1mo", "30m"), "1h": ("3mo", "60m"), "1d": ("2y", "1d"), "1wk": ("10y", "1wk")}
 DIR = "data/candles"
 FAST = {"5m", "15m", "1h"}  # signal timeframes: refreshed every run, the rest hourly
 GRID = {"1m": 60, "5m": 300, "15m": 900}
