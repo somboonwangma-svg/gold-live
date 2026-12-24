@@ -21,11 +21,6 @@ jobs:
       - run: node tests/bar_alert.test.js
       - name: Show the alert bot's messages without sending
         run: DRY_RUN=1 node scripts/bar_alert.js
-      - name: TEMP ntfy test
-        run: |
-          export NTFY_TOPIC=gold-citest-$RANDOM$RANDOM$RANDOM
-          node scripts/bar_alert.js; python3 scripts/telegram_alert.py; sleep 3
-          curl -s "https://ntfy.sh/$NTFY_TOPIC/json?poll=1"; rm -f data/*alert-state.json
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 17 }
       - name: Version
