@@ -19,7 +19,17 @@ const clock = t => new Date(t * 1000).toLocaleString('th-TH', { timeZone: 'Asia/
 function shop(th, m5, spot) {
   const at = B.parseAnnounced(th.announced) || Date.parse(th.changedAt) / 1000, ref = m5.filter(b => b[0] <= at).pop();
   const base = ref && at - ref[0] < 4 * 86400 ? ref[4] : spot; if (!base) return null;
-  const sell = u => B.r50(u * th.barSell / base), gap = th.barSell - th.barBuy; return { sell, buy: u => sell(u) - gap };
+  return atRate(th.barSell / base, th);
+}
+const atRate = (k, th) => { const sell = u => B.r50(u * k), gap = th.barSell - th.barBuy; return { k, sell, buy: u => sell(u) - gap }; };
+// Prices are set once per candle: the baht-per-dollar factor first seen after each close is kept, and the app reads the same file
+function lock(locks, raw, k, now) {
+  for (const tf of Object.keys(raw)) {
+    const i = B.lastClosed(raw[tf], tf, now); if (i < 0) continue;
+    const L = locks[tf] || (locks[tf] = {}), t = raw[tf][i].t; if (!L[t]) L[t] = k;
+    for (const old of Object.keys(L).sort((a, b) => a - b).slice(0, -40)) delete L[old];
+  }
+  return locks;
 }
 const levels = (o, px) => ({ pay: px.sell(o.e), goal: px.buy(o.tp), stop: px.buy(o.sl) });
 const plan = v => [`ซื้อเมื่อร้านขายออกราว ${baht(v.pay)}`, `🎯 ขายทำกำไรเมื่อร้านรับซื้อถึง ${baht(v.goal)} (กำไร ${baht(v.goal - v.pay)} ต่อ 1 บาททอง)`, `🛑 ตัดขาดทุนเมื่อร้านรับซื้อลงถึง ${baht(v.stop)} (เสีย ${baht(v.pay - v.stop)} ต่อ 1 บาททอง)`];
@@ -34,15 +44,16 @@ function ended(f, bars, th) {
 }
 
 // Works out what is new and sends it. State changes only after a message went out, so a failed one is retried next run.
-async function run(state, { raw, spot, th, px, now }, send) {
+async function run(state, { raw, spot, th, px: live, now, locks = {} }, send) {
+  const pxAt = (tf, bar) => locks[tf]?.[bar.t] ? atRate(locks[tf][bar.t], th) : live;
   const V = Object.keys(NAME).filter(tf => raw[tf]?.length > 130).map(tf => {
-    const bars = spot ? B.withSpot(raw[tf], tf, now, spot) : raw[tf], closed = B.lastClosed(bars, tf, now); return { tf, bars, closed, sim: B.simulate(bars, closed) };
+    const bars = spot ? B.withSpot(raw[tf], tf, now, spot) : raw[tf], closed = B.lastClosed(bars, tf, now); return { tf, bars, closed, sim: B.simulate(bars, closed, B.exits(tf)), px: pxAt(tf, bars[closed]) };
   });
   if (!state.follow) {
     const lines = ['🤖 บอทเตือนจุดซื้อขายทองแท่งพร้อมทำงานแล้ว', shopNow(th), ''], follow = [], sent = [];
-    for (const { tf, bars, sim } of V) {
+    for (const { tf, bars, sim, px } of V) {
       if (sim.open) { const v = levels(sim.open, px); follow.push({ tf, ...pick(sim.open), ...v, at: now }); sent.push(tf + sim.open.t); lines.push(`${NAME[tf]}: มีรอบที่ซื้อไว้แล้วเมื่อ ${clock(sim.open.t)}`, ...plan(v), ''); continue; }
-      const b = B.forecast(bars, sim, { steps: tf === '1d' ? 20 : 8 })?.buy;
+      const b = sim.level ? { mid: sim.level } : B.forecast(bars, sim, { steps: 8 })?.buy;
       lines.push(`${NAME[tf]}: รอ ยังไม่ซื้อ` + (b ? ` จุดซื้อที่คาดไว้คือร้านขายออกราว ${baht(px.sell(b.mid))}` : ''));
     }
     lines.push('', 'บอทจะเตือนเมื่อใกล้ครบเงื่อนไขซื้อ เมื่อยืนยันซื้อ และเมื่อถึงจุดขาย', 'เป็นผลจากสูตรคำนวณ ไม่รับประกันกำไร และอาจส่งช้ากว่าราคาจริง', LINK);
@@ -55,7 +66,7 @@ async function run(state, { raw, spot, th, px, now }, send) {
     if (await send([`${win ? '✅ ถึงจุดขายทำกำไร' : '🛑 ถึงจุดตัดขาดทุน'} · ทองแท่ง ${NAME[f.tf]}`, `ซื้อไว้ราว ${baht(f.pay)} · จุดขายคือร้านรับซื้อ ${baht(win ? f.goal : f.stop)}`,
       `${win ? 'กำไร' : 'ขาดทุน'}ราว ${baht(Math.abs(net))} ต่อ 1 บาททอง`, shopNow(th), 'เช็กราคาร้านก่อนขายทุกครั้ง', LINK].join('\n'))) state.follow.splice(state.follow.indexOf(f), 1);
   }
-  for (const { tf, bars, closed, sim } of V) {
+  for (const { tf, bars, closed, sim, px } of V) {
     const o = sim.open, last = bars[closed].t, near = state.near[tf];
     if (o && o.i === closed && !state.sent.includes(tf + o.t)) {
       const v = levels(o, px);
@@ -66,8 +77,9 @@ async function run(state, { raw, spot, th, px, now }, send) {
       if (o || await send(`⚪ ยังไม่ต้องซื้อทองแท่ง · ${NAME[tf]}\nแท่งปิดแล้วแต่ไม่ครบเงื่อนไข บอทจะเฝ้าต่อ`)) delete state.near[tf];
     }
     if (!o && spot && !state.near[tf] && bars.length - 1 === closed + 1) { // would the bar be a buy if it closed at this price?
-      const w = B.simulate(bars, closed + 1).open;
-      if (w && w.i === closed + 1 && await send([`🟡 ราคาถึงจุดที่รอซื้อแล้ว · ทองแท่ง ${NAME[tf]}`, `ถ้าแท่ง${BAR[tf]}ปิดที่ราคานี้จะเป็นสัญญาณซื้อ รอบอทยืนยันก่อน`, ...plan(levels(w, px)), shopNow(th), LINK].join('\n'))) state.near[tf] = last;
+      const w = B.simulate(bars, closed + 1, B.exits(tf)).open, a = sim.A.atr[closed], x = B.exits(tf);
+      const at = sim.level ? { e: sim.level, tp: sim.level + x.tp * a, sl: sim.level - x.sl * a } : w; // the prices the app has been showing
+      if (w && w.i === closed + 1 && await send([`🟡 ราคาถึงจุดที่รอซื้อแล้ว · ทองแท่ง ${NAME[tf]}`, `ถ้าแท่ง${BAR[tf]}ปิดที่ราคานี้จะเป็นสัญญาณซื้อ รอบอทยืนยันก่อน`, ...plan(levels(at, px)), shopNow(th), LINK].join('\n'))) state.near[tf] = last;
     }
   }
   return state;
@@ -108,9 +120,11 @@ async function main() {
   } catch (e) { console.log('no second price:', e.name); }
   console.log('candles until', q && new Date(q[0] * 1000).toISOString(), 'spot', spot);
   const px = th && shop(th, m5, spot); if (!px) return console.log('no Thai price yet');
-  const state = await run(read('bar-alert-state.json') || {}, { raw: { '1d': candles('1d'), '1wk': candles('1wk') }, spot, th, px, now }, deliver);
+  const raw = Object.fromEntries(['1d', '1wk', '1h', '30m'].map(tf => [tf, candles(tf)])), locks = lock(read('bar-locks.json') || {}, raw, px.k, now);
+  if (!process.env.DRY_RUN) fs.writeFileSync(path.join(DATA, 'bar-locks.json'), JSON.stringify(locks));
+  const state = await run(read('bar-alert-state.json') || {}, { raw, spot, th, px, now, locks }, deliver);
   if (!process.env.DRY_RUN && state.follow) fs.writeFileSync(STATE, JSON.stringify(state));
   console.log('following', (state.follow || []).length);
 }
-module.exports = { run, shop, ended };
+module.exports = { run, shop, ended, lock };
 if (require.main === module) main();

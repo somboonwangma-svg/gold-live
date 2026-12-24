@@ -54,16 +54,19 @@
   }
   const WARM = 99; // EMA100 needs 100 bars
   const SL_ATR = 1.5, TP_ATR = 2.25;
-  // On short charts the shop's spread is about as large as one ATR, so the target sits further away there
-  const exits = tf => tf === '30m' || tf === '1h' ? { sl: 2, tp: 4 } : { sl: SL_ATR, tp: TP_ATR };
+  // Rule per chart. Daily buys a close above the highest price of the 20 days before (look), so the buy price is known in
+  // advance; the others use the score. On short charts the shop's spread is about one ATR, so the target sits further away.
+  const RULE = { '1d': { sl: 2, tp: 4, look: 20 }, '1wk': { sl: SL_ATR, tp: TP_ATR }, '1h': { sl: 2, tp: 4 }, '30m': { sl: 2, tp: 4 } };
+  const exits = tf => RULE[tf];
   // Short charts buy only while the daily trend is up: was the last finished daily close above its EMA50 at time t?
   function dailyTrend(daily) {
     const e = ema(daily.map(b => b.c), 50);
     return t => { let i = daily.length - 1; while (i >= 0 && !(daily[i].t % 1800 === 0 && daily[i].t + SESSION['1d'] <= t)) i--; return i < 0 || e[i] == null ? null : { up: daily[i].c > e[i], v: e[i] }; };
   }
   // Buy, then sell back at the target or the stop. Entries only on finished bars; exits may happen on the forming one.
-  function simulate(bars, closed, { sl = SL_ATR, tp = TP_ATR, gate } = {}) {
-    const A = indicators(bars);
+  function simulate(bars, closed, { sl = SL_ATR, tp = TP_ATR, gate, look } = {}) {
+    const A = indicators(bars), top = i => Math.max(...bars.slice(Math.max(0, i - look), i).map(b => b.h)); // highest price of the bars before i
+    const wants = i => (look ? A.c[i] > top(i) : wantsBuy(A, i)) && (!gate || gate(i));
     const trades = []; let open = null, prev = false;
     for (let i = WARM; i < bars.length; i++) {
       const b = bars[i];
@@ -72,17 +75,18 @@
         if (stop || goal) { trades.push({ ...open, xi: i, xt: b.t, x: stop ? Math.min(open.sl, b.o) : open.tp, win: !stop }); open = null; }
       }
       if (i > closed) break;
-      const want = wantsBuy(A, i) && (!gate || gate(i));
-      if (want && !prev && !open && A.e100[i] != null && A.c[i] > A.e100[i]) open = { i, t: b.t, e: A.c[i], sl: A.c[i] - sl * A.atr[i], tp: A.c[i] + tp * A.atr[i] };
+      const want = wants(i);
+      if (want && !prev && !open && (look || A.c[i] > A.e100[i])) open = { i, t: b.t, e: A.c[i], sl: A.c[i] - sl * A.atr[i], tp: A.c[i] + tp * A.atr[i] };
       prev = want;
     }
-    return { trades, open, A, closed };
+    return { trades, open, A, closed, look, ready: closed >= WARM && wants(closed), level: look && closed >= look ? top(closed + 1) : null }; // level: what the next bar must close above
   }
   function status(sim, bars) {
     const { open, trades, A, closed: i } = sim, last = trades[trades.length - 1];
     if (open) return { act: open.i === i ? 'buy' : 'hold', open };
     if (last && last.xi >= i) return { act: 'sell', last };
     if (i < 0 || A.e50[i] == null) return { act: 'wait', checks: [] };
+    if (sim.look) return { act: 'wait', ready: sim.ready, checks: [{ k: 'high', ok: sim.ready, v: sim.level }] };
     const r = A.rsi[i], full = A.c[i] > A.e20[i] && A.e20[i] > A.e50[i];
     return { act: 'wait', ready: wantsBuy(A, i), checks: [
       { k: 'trend', ok: A.e100[i] != null && A.c[i] > A.e100[i], v: A.e100[i] },
@@ -93,7 +97,7 @@
 
   // Forecast: replay past bars at random (sizes in ATR, average direction removed) on top of today's state and
   // run the same buy rule on every path. Says how likely a buy is, at what price, and how far price may move.
-  function forecast(bars, sim, { steps = 20, paths = 600, look = 250, price, blocked = false } = {}) {
+  function forecast(bars, sim, { steps = 20, paths = 600, look = 250, blocked = false } = {}) {
     const n0 = sim.closed, A = sim.A; if (n0 < WARM + 30) return null;
     const pool = [];
     for (let i = Math.max(30, n0 - look + 1); i <= n0; i++) { const p = bars[i - 1].c, a = A.atr[i - 1]; pool.push([(bars[i].c - p) / a, (bars[i].h - p) / a, (bars[i].l - p) / a]); }
@@ -104,18 +108,18 @@
     for (let i = 15; i <= n0; i++) { const d = c0[i] - c0[i - 1]; g = (g * 13 + Math.max(d, 0)) / 14; l = (l * 13 + Math.max(-d, 0)) / 14; }
     const S0 = { e20: last(c0, 20), e50: last(c0, 50), e100: last(c0, 100), a: f12[n0], b: f26[n0], sg: md[n0] - A.hist[n0], g, l, atr: A.atr[n0] };
     let seed = 20261224; const rnd = () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
-    const start = price || bars[bars.length - 1].c, prev0 = wantsBuy(A, n0), ends = Array.from({ length: steps }, () => []), buys = [], open = sim.open; let tp = 0, sl = 0; const tpAt = [];
+    const start = c0[n0], prev0 = sim.ready, tops = sim.look ? bars.slice(n0 + 1 - sim.look, n0 + 1).map(b => b.h) : null, ends = Array.from({ length: steps }, () => []), buys = [], open = sim.open; let tp = 0, sl = 0; const tpAt = [];
     for (let q = 0; q < paths; q++) {
-      let p = start, z = { ...S0 }, pc = c0[n0], prev = prev0, bought = false, out = !open;
+      let p = start, z = { ...S0 }, pc = c0[n0], prev = prev0, bought = false, out = !open, win = tops && tops.slice();
       for (let j = 0; j < steps; j++) {
         const x = pool[Math.floor(rnd() * pool.length)], c = p + (x[0] - mean) * z.atr, h = p + (x[1] - mean) * z.atr, w = p + (x[2] - mean) * z.atr, d = c - pc, U = (o, n) => o + (c - o) * k(n);
         const e20 = U(z.e20, 20), e50 = U(z.e50, 50), e100 = U(z.e100, 100), a = U(z.a, 12), b = U(z.b, 26), sg = z.sg + (a - b - z.sg) * k(9);
         const g = (z.g * 13 + Math.max(d, 0)) / 14, l = (z.l * 13 + Math.max(-d, 0)) / 14, atr = z.atr + (Math.max(h - w, Math.abs(h - pc), Math.abs(w - pc)) - z.atr) * k(14);
         z = { e20, e50, e100, a, b, sg, g, l, atr }; pc = p = c; ends[j].push(c);
         if (!out) { if (w <= open.sl) { sl++; out = true; } else if (h >= open.tp) { tp++; tpAt.push(j + 1); out = true; } }
-        const want = score(c, e20, e50, l === 0 ? 100 : 100 - 100 / (1 + g / l), a - b - sg);
-        if (!blocked && !open && !bought && want && !prev && c > e100) { bought = true; buys.push({ j: j + 1, e: c, atr }); }
-        prev = want;
+        const want = win ? c > Math.max(...win) : score(c, e20, e50, l === 0 ? 100 : 100 - 100 / (1 + g / l), a - b - sg);
+        if (!blocked && !open && !bought && want && !prev && (win || c > e100)) { bought = true; buys.push({ j: j + 1, e: c, atr }); }
+        prev = want; if (win) { win.shift(); win.push(h); }
       }
     }
     const qt = (a, x) => { const s = a.slice().sort((u, v) => u - v); return s.length ? s[Math.min(s.length - 1, Math.floor(x * s.length))] : null; };
