@@ -34,6 +34,14 @@ const crash = [...cut, { t: first.t + 86400, o: first.sl - 5, h: first.sl - 4, l
 near(B.simulate(crash, first.i).trades.at(-1).x, first.sl - 5);
 assert.equal(B.status(B.simulate(cut, first.i), cut).act, 'buy'); assert.equal(B.status(B.simulate(crash, first.i), crash).act, 'sell');
 
+// short charts: a quote after the hour starts a new bar, exits sit further away, and a buy needs the daily trend
+r = B.cleanBars([bar(D, 10), bar(D + 3900, 12)], '1h'); assert.equal(r.length, 2);
+assert.deepEqual([B.exits('30m').tp, B.exits('1h').sl, B.exits('1d').tp], [4, 2, 2.25]);
+const trend = B.dailyTrend(up), end = up[150].t + B.SESSION['1d']; assert.equal(trend(end).up, up[150].c > trend(end).v); assert.equal(trend(end - 1).v, B.dailyTrend(up.slice(0, 150))(end).v); assert.equal(trend(D), null);
+const free = B.simulate(up, 199, B.exits('1h')), none = B.simulate(up, 199, { ...B.exits('1h'), gate: () => false });
+assert(free.trades.length + !!free.open > 0); assert.equal(none.trades.length + !!none.open, 0); assert.deepEqual(B.simulate(up, 199, { ...B.exits('1h'), gate: () => true }).trades, free.trades);
+assert.equal(B.forecast(up, none, { steps: 8, blocked: true }).buy, null);
+
 // archived candles
 const fx = JSON.parse(fs.readFileSync(dir + '/bar/fx.json'));
 for (const tf of ['1h', '1d', '1wk']) {

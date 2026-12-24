@@ -15,14 +15,14 @@
   const macdHist = a => { const f = ema(a, 12), s = ema(a, 26), m = a.map((_, i) => s[i] != null ? f[i] - s[i] : null), st = m.findIndex(x => x != null), h = a.map(() => null); if (st >= 0 && m.length - st >= 9) ema(m.slice(st), 9).forEach((v, i) => { if (v != null) h[st + i] = m[st + i] - v; }); return h; };
 
   // Candle stamps are New York midnight of the session day, which ends 17:00 that day (weekly: Friday 17:00).
-  const SESSION = { '1h': 3600, '1d': 17 * 3600, '1wk': 4 * 86400 + 17 * 3600 };
+  const SESSION = { '30m': 1800, '1h': 3600, '1d': 17 * 3600, '1wk': 4 * 86400 + 17 * 3600 };
   // The feed appends the live quote as one extra row with an odd timestamp. Older copies of it are dropped;
   // a trailing one is folded into its own session, or kept as the bar that is still forming.
   function cleanBars(rows, tf) {
     const s = rows.filter(b => b && [b.t, b.o, b.h, b.l, b.c].every(Number.isFinite)).sort((a, b) => a.t - b.t), out = s.filter(b => b.t % 1800 === 0).map(b => ({ ...b }));
     const q = s[s.length - 1], p = out[out.length - 1];
     if (q && p && q.t % 1800 !== 0) {
-      if (q.t < p.t + SESSION[tf] + 1800) { p.h = Math.max(p.h, q.c); p.l = Math.min(p.l, q.c); p.c = q.c; }
+      if (q.t < p.t + SESSION[tf] + (SESSION[tf] > 3600 ? 1800 : 0)) { p.h = Math.max(p.h, q.c); p.l = Math.min(p.l, q.c); p.c = q.c; }
       else out.push({ ...q });
     }
     return out;
@@ -54,8 +54,16 @@
   }
   const WARM = 99; // EMA100 needs 100 bars
   const SL_ATR = 1.5, TP_ATR = 2.25;
+  // On short charts the shop's spread is about as large as one ATR, so the target sits further away there
+  const exits = tf => tf === '30m' || tf === '1h' ? { sl: 2, tp: 4 } : { sl: SL_ATR, tp: TP_ATR };
+  // Short charts buy only while the daily trend is up: was the last finished daily close above its EMA50 at time t?
+  function dailyTrend(daily) {
+    const e = ema(daily.map(b => b.c), 50);
+    return t => { let i = daily.length - 1; while (i >= 0 && !(daily[i].t % 1800 === 0 && daily[i].t + SESSION['1d'] <= t)) i--; return i < 0 || e[i] == null ? null : { up: daily[i].c > e[i], v: e[i] }; };
+  }
   // Buy, then sell back at the target or the stop. Entries only on finished bars; exits may happen on the forming one.
-  function simulate(bars, closed, A = indicators(bars)) {
+  function simulate(bars, closed, { sl = SL_ATR, tp = TP_ATR, gate } = {}) {
+    const A = indicators(bars);
     const trades = []; let open = null, prev = false;
     for (let i = WARM; i < bars.length; i++) {
       const b = bars[i];
@@ -64,8 +72,8 @@
         if (stop || goal) { trades.push({ ...open, xi: i, xt: b.t, x: stop ? Math.min(open.sl, b.o) : open.tp, win: !stop }); open = null; }
       }
       if (i > closed) break;
-      const want = wantsBuy(A, i);
-      if (want && !prev && !open && A.e100[i] != null && A.c[i] > A.e100[i]) open = { i, t: b.t, e: A.c[i], sl: A.c[i] - SL_ATR * A.atr[i], tp: A.c[i] + TP_ATR * A.atr[i] };
+      const want = wantsBuy(A, i) && (!gate || gate(i));
+      if (want && !prev && !open && A.e100[i] != null && A.c[i] > A.e100[i]) open = { i, t: b.t, e: A.c[i], sl: A.c[i] - sl * A.atr[i], tp: A.c[i] + tp * A.atr[i] };
       prev = want;
     }
     return { trades, open, A, closed };
@@ -85,7 +93,7 @@
 
   // Forecast: replay past bars at random (sizes in ATR, average direction removed) on top of today's state and
   // run the same buy rule on every path. Says how likely a buy is, at what price, and how far price may move.
-  function forecast(bars, sim, { steps = 20, paths = 600, look = 250, price } = {}) {
+  function forecast(bars, sim, { steps = 20, paths = 600, look = 250, price, blocked = false } = {}) {
     const n0 = sim.closed, A = sim.A; if (n0 < WARM + 30) return null;
     const pool = [];
     for (let i = Math.max(30, n0 - look + 1); i <= n0; i++) { const p = bars[i - 1].c, a = A.atr[i - 1]; pool.push([(bars[i].c - p) / a, (bars[i].h - p) / a, (bars[i].l - p) / a]); }
@@ -106,7 +114,7 @@
         z = { e20, e50, e100, a, b, sg, g, l, atr }; pc = p = c; ends[j].push(c);
         if (!out) { if (w <= open.sl) { sl++; out = true; } else if (h >= open.tp) { tp++; tpAt.push(j + 1); out = true; } }
         const want = score(c, e20, e50, l === 0 ? 100 : 100 - 100 / (1 + g / l), a - b - sg);
-        if (!open && !bought && want && !prev && c > e100) { bought = true; buys.push({ j: j + 1, e: c, atr }); }
+        if (!blocked && !open && !bought && want && !prev && c > e100) { bought = true; buys.push({ j: j + 1, e: c, atr }); }
         prev = want;
       }
     }
@@ -145,6 +153,6 @@
     const w = Math.floor(money / (sell + feePer) / step + 1e-9) * step, cost = w * (sell + feePer);
     return { w, grams: w * GRAMS, cost, left: money - cost, back: w * buy, gap: cost - w * buy, even: sell + feePer };
   }
-  root.Bar = { GRAMS, PARITY, r50, ema, rsi, indicators, cleanBars, withSpot, lastClosed, simulate, status, forecast, TP_ATR, SL_ATR, fxAt, netReturn, summarize, parseAnnounced, lot, goalPrice, budget, SESSION };
+  root.Bar = { GRAMS, PARITY, r50, ema, rsi, indicators, cleanBars, withSpot, lastClosed, simulate, status, forecast, exits, dailyTrend, fxAt, netReturn, summarize, parseAnnounced, lot, goalPrice, budget, SESSION };
   if (typeof module !== 'undefined') module.exports = root.Bar;
 })(typeof window !== 'undefined' ? window : globalThis);
