@@ -69,6 +69,7 @@ a{color:var(--blue)}
 <section data-tab="chart">
 <div class="seg" id="tfs"><button data-k="1d">รายวัน<small>…</small></button><button data-k="1wk">รายสัปดาห์<small>…</small></button><button data-k="1h">1 ชั่วโมง<small>ดูอย่างเดียว</small></button></div>
 <div class="card" aria-live="polite"><div id="act" class="a-wait">กำลังอ่านกราฟ…</div><p id="say"></p><div class="figs" id="plan"></div><ul class="chk" id="chk"></ul></div>
+<div class="card" id="fc" hidden><h2 id="fcH"></h2><p id="fcS"></p><div class="figs" id="fcP"></div><h3>ราคาขายออกน่าจะอยู่ในช่วงนี้</h3><table><tbody id="fcR"></tbody></table><p class="mute" id="fcN"></p></div>
 <div class="card">
 <div class="hist"><span class="mute" id="histT"></span><button id="toNow" hidden>ไปล่าสุด »</button></div>
 <svg id="chart" role="img" aria-label="กราฟแท่งเทียนราคาทองแท่งเป็นบาท พร้อมจุดซื้อและจุดขาย"></svg>
@@ -143,6 +144,8 @@ const day=t=>new Date(t*1000).toLocaleDateString('th-TH',{day:'numeric',month:'s
 const fig=(k,v,s='',c='')=>`<div><small>${k}</small><b class="${c}">${v}</b>${s?`<small>${s}</small>`:''}</div>`;
 
 let th=null,seen=null,hist=[],spot=null,fxLive=null,baseSpot=null,fxT=[],tf=TF[ls.get('tf')]?ls.get('tf'):'1d',viewT=null,VW=null;
+// forecast horizons, and how often the 80% range held when replayed on past data (shorter, longer)
+const FC={'1d':{h:[5,20],u:'วันทำการ',ok:'77% และ 71%',from:'ส.ค. 68'},'1wk':{h:[2,8],u:'สัปดาห์',ok:'82% และ 79%',from:'ม.ค. 63'}};
 const raw={},S={};   // candles as loaded, and what the formula says about them
 
 /* ---------- prices ---------- */
@@ -179,7 +182,7 @@ async function loadBars(k){
 }
 function solve(k){
   if(!raw[k]?.length)return;const n=now(),bars=B.withSpot(raw[k],k,n,spot),sim=B.simulate(bars,B.lastClosed(bars,k,n)),st=B.status(sim,bars),fx=fxOf();
-  S[k]={bars,sim,st,fx,sum:B.summarize(sim,bars,spreadPct(),fx)};
+  S[k]={bars,sim,st,fx,sum:B.summarize(sim,bars,spreadPct(),fx),fc:FC[k]&&B.forecast(bars,sim,{steps:FC[k].h[1],price:bars.at(-1).c})};
   if(k==='1h'||!spot)return;const o=st.open||st.last,id=st.act+(o?o.t:''),was=ls.get('act.'+k);
   if(was!==id){ls.set('act.'+k,id);if(was&&st.act==='buy')notify(`สัญญาณซื้อ กราฟ${TF[k].n}`,`ร้านขายออกประมาณ ${baht(asSell(o.e))} · ขายทำกำไรเมื่อรับซื้อถึง ${baht(asBuy(o.tp))} · ตัดขาดทุนที่ ${baht(asBuy(o.sl))}`);
     if(was&&st.act==='sell')notify(`สัญญาณขาย กราฟ${TF[k].n}`,o.win?'ราคาถึงเป้ากำไรของสูตรแล้ว':'ราคาหลุดจุดตัดขาดทุนของสูตรแล้ว')}
@@ -209,6 +212,22 @@ function showCall(){
   $('say').textContent=ready?'เงื่อนไขครบ แต่รอบก่อนเพิ่งจบ สูตรจะรอให้สัญญาณเริ่มรอบใหม่ก่อน':`ผ่านแล้ว ${checks.filter(c=>c.ok).length} จาก ${checks.length} ข้อ สูตรจะซื้อเมื่อครบทุกข้อตอนแท่ง${tf==='1d'?'วัน':'สัปดาห์'}ปิด`;
   const T={trend:v=>`แนวโน้มใหญ่เป็นขาขึ้น (ขายออกเหนือ ${baht(asSell(v))})`,mid:v=>`แนวโน้มกลางเป็นขาขึ้น (ขายออกเหนือ ${baht(asSell(v))})`,macd:()=>'แรงส่งของราคาเป็นบวก (MACD)',rsi:v=>`แรงซื้อพอดี ไม่อ่อนและไม่ร้อนเกิน (RSI ตอนนี้ ${num(v)} ควรอยู่ 50–70)`};
   $('chk').innerHTML=(checks||[]).map(c=>`<li><b class="${c.ok?'u':'d'}" aria-label="${c.ok?'ผ่าน':'ยังไม่ผ่าน'}">${c.ok?'✓':'✗'}</b><span>${T[c.k](c.v)}</span></li>`).join('');
+}
+// n trading days (or weeks) from now
+const ahead=(k,n)=>{let t=now();if(k==='1wk')return t+n*604800;while(n>0){t+=86400;if(new Date(t*1000).getUTCDay()%6)n--}return t};
+function showForecast(){
+  const s=S[tf],f=s?.fc,c=FC[tf];$('fc').hidden=!f||!perUsd();if($('fc').hidden)return;
+  const [h1,h2]=c.h,pc=x=>num(Math.round(x*100))+'%',lv=x=>x>=.5?'สูง':x>=.2?'ปานกลาง':'ต่ำ',o=s.st.open;
+  if(o){const x=f.exit,tp=asBuy(o.tp),sl=asBuy(o.sl),pay=asSell(o.e);$('fcH').textContent='คาดการณ์จังหวะขาย';
+    $('fcS').textContent=`ภายใน ${h2} ${c.u}ข้างหน้า โอกาสถึงเป้ากำไรก่อน ${pc(x.tp)} โอกาสโดนตัดขาดทุนก่อน ${pc(x.sl)} ที่เหลือคือยังไม่ถึงทั้งสองจุด`;
+    $('fcP').innerHTML=fig('ขายทำกำไรเมื่อร้านรับซื้อถึง',baht(tp),x.when?`ถ้าถึง น่าจะราว ${day(ahead(tf,x.when))}`:'','u')+fig('ตัดขาดทุนเมื่อร้านรับซื้อลงถึง',baht(sl),`เสีย ${baht(pay-sl)} ต่อ 1 บาททอง`,'d')}
+  else{const p=f.chance(h2),b=f.buy;$('fcH').textContent='คาดการณ์จังหวะซื้อครั้งถัดไป';
+    if(!b||p<.02){$('fcS').textContent=`ยังไม่เห็นจังหวะซื้อใน ${h2} ${c.u}ข้างหน้า`;$('fcP').innerHTML=''}
+    else{const pay=asSell(b.mid),tp=asBuy(b.mid+B.TP_ATR*b.atr),sl=asBuy(b.mid-B.SL_ATR*b.atr);
+      $('fcS').textContent=`โอกาสเกิดสัญญาณซื้อใน ${h2} ${c.u}ข้างหน้า: ${lv(p)} (${pc(p)})${p<.2?' ตอนนี้ยังไม่ต้องรีบ':''} ถ้าเกิด น่าจะเป็นราคาประมาณนี้`;
+      $('fcP').innerHTML=fig('ซื้อเมื่อร้านขายออกราว',baht(pay),`ช่วง ${num(asSell(b.lo))}–${num(asSell(b.hi))} · ราว ${day(ahead(tf,b.when))}`)+fig('แล้วขายทำกำไรเมื่อร้านรับซื้อถึง',baht(tp),`ได้กำไร ${baht(tp-pay)} ต่อ 1 บาททอง`,'u')+fig('ตัดขาดทุนเมื่อร้านรับซื้อลงถึง',baht(sl),`เสีย ${baht(pay-sl)} ต่อ 1 บาททอง`,'d')}}
+  $('fcR').innerHTML=c.h.map(h=>{const r=f.range(h);return`<tr><td>อีก ${h} ${c.u}</td><td>${baht(asSell(r.lo))} – ${baht(asSell(r.hi))}</td></tr>`}).join('');
+  $('fcN').textContent=`จำลองราคา 600 แบบจากการแกว่งจริงที่ผ่านมา โดยไม่เดาว่าทองจะขึ้นหรือลง เมื่อทดสอบกับอดีตตั้งแต่ ${c.from} ราคาอยู่ในช่วงนี้จริง ${c.ok} ของเวลา ราคาขอบล่างของช่วงไม่ใช่จุดซื้อ เพราะตั้งรอซื้อที่ขอบล่างแล้วได้ผลแย่กว่าซื้อทันทีในอดีต ส่วนเปอร์เซ็นต์โอกาสเป็นค่าคร่าว ๆ ของจริงเคยต่างไปมาก ให้ซื้อเมื่อแอปขึ้นคำว่า “ซื้อ” เท่านั้น`;
 }
 function showRounds(){
   const h=hist.slice(-13);$('rounds').innerHTML=h.length>1?h.slice(1).map((x,i)=>{const d=x.barSell-h[i].barSell;return`<tr><td>${dtm(Date.parse(x.changedAt)/1000)}</td><td>${num(x.barSell)}</td><td>${num(x.barBuy)}</td><td class="${cl(d)}">${d?sign(d,num):'0'}</td></tr>`}).reverse().join(''):'<tr><td colspan="4" class="mute">ยังโหลดไม่ได้</td></tr>';
@@ -319,8 +338,8 @@ const TABS=['chart','calc','mine','stats','alert'];
 function show(){let t=location.hash.slice(1);if(!TABS.includes(t))t='chart';document.querySelectorAll('[data-tab]').forEach(e=>e.classList.toggle('hid',e.dataset.tab!==t));document.querySelectorAll('#nav button').forEach(b=>{const on=b.dataset.t===t;b.classList.toggle('on',on);on?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current')});if(t==='chart')draw();if(t==='stats')showStats()}
 function go(t){if(location.hash!=='#'+t)history.pushState(null,'','#'+t);show();scrollTo(0,0)}
 document.querySelectorAll('#nav button').forEach(b=>b.onclick=()=>go(b.dataset.t));addEventListener('popstate',show);
-document.querySelectorAll('#tfs button').forEach(b=>b.onclick=()=>{tf=b.dataset.k;viewT=null;ls.set('tf',tf);showCall();draw();showStats()});
-function showAll(){showHead();showCall();draw();calc();showMine();showStats();checkAlerts()}
+document.querySelectorAll('#tfs button').forEach(b=>b.onclick=()=>{tf=b.dataset.k;viewT=null;ls.set('tf',tf);showCall();showForecast();draw();showStats()});
+function showAll(){showHead();showCall();showForecast();draw();calc();showMine();showStats();checkAlerts()}
 let dip=null;addEventListener('beforeinstallprompt',e=>{e.preventDefault();dip=e;$('instB').hidden=false});$('instB').onclick=async()=>{if(!dip)return;dip.prompt();await dip.userChoice;dip=null;$('instB').hidden=true};
 {const V='__APPVER__';if(!V.startsWith('__'))$('ver').textContent='v'+V+' (แอป Android)'}
 if(window.Capacitor)$('inst').hidden=true;else if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
