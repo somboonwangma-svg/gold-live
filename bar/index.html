@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--red:#8c1717;--leaf:#f0c75e;--bg:light-dark(#fbf6ec,#160f0c);--ink:light-dark(#2a1410,#f5e8d8);--mute:light-dark(#74594d,#b89f90);--panel:light-dark(#fff,#221815);--line:light-dark(#e9dccb,#41302a);--gold:light-dark(#8f6508,#f0c75e);--up:light-dark(#0b7a43,#45cf88);--dn:light-dark(#c42d18,#ff7a63);--blue:light-dark(#2357c7,#86abff)}
+:root{color-scheme:light dark;--red:#8c1717;--leaf:#f0c75e;--bg:light-dark(#fbf6ec,#160f0c);--ink:light-dark(#2a1410,#f5e8d8);--mute:light-dark(#74594d,#b89f90);--panel:light-dark(#fff,#221815);--line:light-dark(#e9dccb,#41302a);--gold:light-dark(#8f6508,#f0c75e);--up:light-dark(#0b7a43,#45cf88);--dn:light-dark(#c42d18,#ff7a63);--blue:light-dark(#2357c7,#86abff);--tag:light-dark(#8c1717,#f5e8d8);--onTag:light-dark(#fff,#160f0c)}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans Thai",system-ui,sans-serif;overflow-x:clip;padding-bottom:calc(72px + env(safe-area-inset-bottom));font-variant-numeric:tabular-nums}
 .w{max-width:760px;margin:0 auto}
@@ -39,7 +39,7 @@ button[hidden]{display:none}
 .figs small{display:block;font-size:13.5px;color:var(--mute);line-height:1.4}.figs b{font-size:20px;line-height:1.35}
 .chk{list-style:none;margin:8px 0 0;padding:0}.chk li{display:grid;grid-template-columns:24px 1fr;padding:6px 0;border-top:1px solid var(--line);font-size:15px}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
-#chart{width:100%;height:330px;display:block;touch-action:pan-y;cursor:grab;user-select:none;-webkit-user-select:none;margin-top:4px}
+#chart{width:100%;height:380px;display:block;touch-action:pan-y;cursor:grab;user-select:none;-webkit-user-select:none;margin-top:4px}
 svg text{font-family:inherit}svg .hl{paint-order:stroke;stroke:var(--panel);stroke-width:3px;stroke-linejoin:round}
 .hist{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:10px 12px;margin-top:8px}
@@ -71,9 +71,10 @@ a{color:var(--blue)}
 <div class="card" aria-live="polite"><div id="act" class="a-wait">กำลังอ่านกราฟ…</div><p id="say"></p><div class="figs" id="plan"></div><ul class="chk" id="chk"></ul></div>
 <div class="card" id="fc" hidden><h2 id="fcH"></h2><p id="fcS"></p><div class="figs" id="fcP"></div><h3>ราคาขายออกน่าจะอยู่ในช่วงนี้</h3><table><tbody id="fcR"></tbody></table><p class="mute" id="fcN"></p></div>
 <div class="card">
-<div class="hist"><span class="mute" id="histT"></span><button id="toNow" hidden>ไปล่าสุด »</button></div>
+<div class="hist"><span class="mute" id="histT"></span><button id="toOld" hidden>« รอบก่อน</button><button id="toNow" hidden>ไปล่าสุด »</button></div>
 <svg id="chart" role="img" aria-label="กราฟแท่งเทียนราคาทองแท่งเป็นบาท พร้อมจุดซื้อและจุดขาย"></svg>
-<p class="mute" id="tip">แตะกราฟเพื่อดูราคาแต่ละแท่ง</p>
+<p id="lvN"></p><p class="mute" id="tip">แตะกราฟเพื่อดูราคาแต่ละแท่ง</p>
+<p class="mute">ป้ายราคาขายทำกำไรและตัดขาดทุนเป็นราคาร้านรับซื้อ</p>
 <p class="mute">เส้นน้ำเงิน EMA50 · เส้นทอง EMA100 · กราฟเป็นราคาฝั่งขายออกโดยประมาณ คิดจากราคาทองโลกและค่าเงินบาทของช่วงนั้น ไม่ใช่ราคาประกาศจริงในอดีต</p>
 </div>
 <div class="card"><h2>ประกาศล่าสุด</h2><div class="scroll"><table><thead><tr><th>เวลา</th><th>ขายออก</th><th>รับซื้อ</th><th>เปลี่ยน</th></tr></thead><tbody id="rounds"><tr><td colspan="4" class="mute">กำลังโหลด…</td></tr></tbody></table></div></div>
@@ -234,16 +235,30 @@ function showRounds(){
 }
 
 /* ---------- chart, in baht at the shop's selling price ---------- */
+// The prices the chart should point at: the open signal, else the next one expected, else the level price must regain
+function levels(s){
+  if(tf==='1h'||!perUsd())return null;const o=s.st.open,A=s.sim.A,i=s.sim.closed,T=(k,n,u,c,sell)=>({k,n,u,c,v:sell?asBuy(u):asSell(u)}),up='var(--up)',dn='var(--dn)',go='var(--gold)';
+  const three=(e,tp,sl,n)=>[T('tp','ขายทำกำไร',tp,up,1),T('buy',n,e,go),T('sl','ตัดขาดทุน',sl,dn,1)],say=(l,h)=>`<b>${h}</b> ซื้อ ${baht(l[1].v)} · ขายทำกำไร ${baht(l[0].v)} · ตัดขาดทุน ${baht(l[2].v)}`;
+  if(o){const l=three(o.e,o.tp,o.sl,'จุดซื้อ');return{l,note:say(l,'รอบนี้:')}}
+  const f=s.fc,b=f?.buy,p=f?f.chance(FC[tf].h[1]):0;
+  if(b&&p>=.02){const l=three(b.mid,b.mid+B.TP_ATR*b.atr,b.mid-B.SL_ATR*b.atr,'รอซื้อ');return{l,at:b.when,note:say(l,`รอบถัดไป (คาดการณ์ โอกาสเกิด ${num(p*100)}%):`)+' · ยังไม่ใช่สัญญาณซื้อตอนนี้'}}
+  if(i<0||A.e100[i]==null)return null;const u=Math.max(A.e50[i],A.e100[i]);return u>A.c[i]?{l:[T('buy','ต้องขึ้นเหนือ',u,go)],note:`ยังไม่มีจังหวะซื้อใกล้ ๆ นี้ ราคาขายออกต้องกลับขึ้นเหนือ ${baht(asSell(u))} ก่อน`}:null;
+}
+const lastOld=s=>tf==='1h'?null:s.sim.trades.at(-1);
 function draw(){
   const s=S[tf],svg=$('chart');if(!s||svg.clientWidth<50){if(!s)svg.innerHTML='<text x="10" y="40" fill="currentColor" font-size="15">กำลังโหลดกราฟ…</text>';return}
   const {bars,sim}=s,k0=perUsd(),fl=s.fx(bars.at(-1).t),F=t=>k0?k0*s.fx(t)/fl:s.fx(t)*B.PARITY;
-  const W=svg.clientWidth,H=330,R=56,L=2,top=10,bot=300,n=bars.length,show=Math.min(n,Math.max(30,Math.floor((W-L-R)/6)));
-  let en=n;if(viewT!=null){while(en>show&&bars[en-1].t>viewT)en--;if(en===n)viewT=null}const st=en-show,step=(W-L-R)/show,X=i=>L+(i-st+.5)*step;
+  const W=svg.clientWidth,H=380,R=58,L=2,top=12,bot=350,n=bars.length,show=Math.min(n,Math.max(30,Math.floor((W-L-R)/6)));
+  let en=n;if(viewT!=null){while(en>show&&bars[en-1].t>viewT)en--;if(en===n)viewT=null}const P=levels(s),fut=P&&P.at?Math.max(0,Math.round(show*.3)-(n-en)):0; // room on the right for what is expected next
+  const st=Math.max(0,en-show+fut),step=(W-L-R)/show,X=i=>L+(i-st+.5)*step;
   const f=bars.map(b=>F(b.t)),TR=tf==='1h'?[]:[...sim.trades,...(sim.open?[sim.open]:[])].filter(t=>t.i<en&&(t.xi??n)>=st);
-  const v=[];for(let i=st;i<en;i++){v.push(bars[i].h*f[i],bars[i].l*f[i]);for(const e of [sim.A.e50[i],sim.A.e100[i]])if(e!=null)v.push(e*f[i])}for(const t of TR)v.push(t.tp*F(t.t),t.sl*F(t.t));
+  const v=[];for(let i=st;i<en;i++){v.push(bars[i].h*f[i],bars[i].l*f[i]);for(const e of [sim.A.e50[i],sim.A.e100[i]])if(e!=null)v.push(e*f[i])}for(const t of TR)v.push(t.tp*F(t.t),t.sl*F(t.t));if(P&&en===n)for(const x of P.l)v.push(x.u*k0);
   let lo=Math.min(...v),hi=Math.max(...v);const pad=(hi-lo)*.06||1;lo-=pad;hi+=pad;const Y=u=>bot-(u-lo)/(hi-lo)*(bot-top);
   let g='';const q=[50,100,250,500,1000,2500,5000,10000,20000].find(q=>(hi-lo)/q<=6)||50000;
-  for(let u=Math.ceil(lo/q)*q;u<hi;u+=q)g+=`<line x1="${L}" x2="${W-R}" y1="${Y(u)}" y2="${Y(u)}" stroke="var(--line)"/><text x="${W-R+5}" y="${Y(u)+4}" font-size="12" fill="var(--mute)">${num(u)}</text>`;
+  // price tags on the axis, pushed apart so that none overlaps
+  const tags=en===n?[{y:Y(bars[n-1].c*f[n-1]),v:B.r50(bars[n-1].c*f[n-1]),c:'var(--tag)'},...(P?P.l.map(x=>({y:Y(x.u*k0),v:x.v,c:x.c})):[])].sort((a,b)=>a.y-b.y):[];
+  tags.forEach((t,i)=>t.p=Math.max(t.y,top,i?tags[i-1].p+21:0));for(let i=tags.length-1,m=bot;i>=0;i--){tags[i].p=Math.min(tags[i].p,m);m=tags[i].p-21}
+  for(let u=Math.ceil(lo/q)*q;u<hi;u+=q)if(tags.some(t=>Math.abs(t.p-Y(u))<17))g+=`<line x1="${L}" x2="${W-R}" y1="${Y(u)}" y2="${Y(u)}" stroke="var(--line)"/>`;else g+=`<line x1="${L}" x2="${W-R}" y1="${Y(u)}" y2="${Y(u)}" stroke="var(--line)"/><text x="${W-R+5}" y="${Y(u)+4}" font-size="12" fill="var(--mute)">${num(u)}</text>`;
   for(const t of TR){const x1=X(Math.max(t.i,st)),x2=t.xi==null||t.xi>=en?W-R:X(t.xi),c=F(t.t),e=Y(t.e*c),a=Y(t.tp*c),z=Y(t.sl*c),w=Math.max(1,x2-x1);
     g+=`<rect x="${x1}" y="${a}" width="${w}" height="${e-a}" fill="var(--up)" opacity=".13"/><rect x="${x1}" y="${e}" width="${w}" height="${z-e}" fill="var(--dn)" opacity=".13"/><path d="M${x1} ${a}H${x2}" stroke="var(--up)" stroke-dasharray="4 3"/><path d="M${x1} ${z}H${x2}" stroke="var(--dn)" stroke-dasharray="4 3"/><path d="M${x1} ${e}H${x2}" stroke="var(--gold)" stroke-width="1.5"/>`}
   const bw=Math.max(1,step*.65);for(let i=st;i<en;i++){const b=bars[i],c=f[i],col=b.c>=b.o?'var(--up)':'var(--dn)';g+=`<line x1="${X(i)}" x2="${X(i)}" y1="${Y(b.h*c)}" y2="${Y(b.l*c)}" stroke="${col}"/><rect x="${X(i)-bw/2}" y="${Y(Math.max(b.o,b.c)*c)}" width="${bw}" height="${Math.max(1,Math.abs(Y(b.o*c)-Y(b.c*c)))}" fill="${col}"/>`}
@@ -252,8 +267,13 @@ function draw(){
   for(const t of TR){if(t.i>=st){const y=Y(bars[t.i].l*f[t.i])+5;g+=`<path d="M${X(t.i)} ${y}l-5 9h10z" fill="var(--up)"/><text x="${cx(X(t.i))}" y="${Math.min(y+22,H-22)}" font-size="12" font-weight="700" text-anchor="middle" class="hl" fill="var(--up)">ซื้อ</text>`}
     if(t.xi!=null&&t.xi<en){const y=Y(t.x*F(t.t)),col=t.win?'var(--up)':'var(--dn)';g+=`<circle cx="${X(t.xi)}" cy="${y}" r="4" fill="${col}"/><text x="${cx(X(t.xi))}" y="${t.win?Math.max(y-8,12):y+17}" font-size="12" font-weight="700" text-anchor="middle" class="hl" fill="${col}">${t.win?'ขายกำไร':'ตัดขาดทุน'}</text>`}}
   const tl=t=>tf==='1h'?dtm(t):tf==='1d'?new Date(t*1000).toLocaleDateString('th-TH',{day:'numeric',month:'short'}):new Date(t*1000).toLocaleDateString('th-TH',{month:'short',year:'2-digit'});
-  [[st,'start',L],[Math.floor((st+en)/2),'middle',(W-R)/2],[en-1,'end',W-R]].forEach(([i,a,x])=>g+=`<text x="${x}" y="${H-6}" font-size="12" text-anchor="${a}" fill="var(--mute)">${tl(bars[i].t)}</text>`);
-  if(en===n){const y=Y(bars[n-1].c*f[n-1]);g+=`<rect x="${W-R+1}" y="${y-10}" width="${R-1}" height="20" rx="4" fill="var(--red)"/><text x="${W-R+5}" y="${y+4}" font-size="12" font-weight="700" fill="#fff3dc">${num(B.r50(bars[n-1].c*f[n-1]))}</text>`}
+  [[st,'start',L],[Math.floor((st+en-1)/2),'middle',X((st+en-1)/2)],[en-1,'end',Math.min(W-R,X(en-1)+12)]].forEach(([i,a,x])=>g+=`<text x="${x}" y="${H-6}" font-size="12" text-anchor="${a}" fill="var(--mute)">${tl(bars[i].t)}</text>`);
+  if(P&&en===n){const x0=X(n-1)+step,xb=P.at?Math.min(X(n-1+P.at),W-R-step*4):x0,by=Object.fromEntries(P.l.map(x=>[x.k,Y(x.u*k0)]));
+    if(P.at){g+=`<rect x="${x0}" y="${top}" width="${W-R-x0}" height="${bot-top}" fill="var(--gold)" opacity=".07"/><path d="M${x0} ${top}V${bot}" stroke="var(--mute)" stroke-dasharray="2 4"/><text x="${(x0+W-R)/2}" y="${bot-6}" font-size="12" text-anchor="middle" class="hl" fill="var(--mute)">คาดการณ์</text>
+      <rect x="${xb}" y="${by.tp}" width="${W-R-xb}" height="${by.buy-by.tp}" fill="var(--up)" opacity=".16"/><rect x="${xb}" y="${by.buy}" width="${W-R-xb}" height="${by.sl-by.buy}" fill="var(--dn)" opacity=".16"/><path d="M${X(n-1)} ${Y(bars[n-1].c*f[n-1])}L${xb} ${by.buy}" stroke="var(--gold)" stroke-dasharray="3 4"/><circle cx="${xb}" cy="${by.buy}" r="5" fill="var(--gold)" stroke="var(--panel)" stroke-width="2"/>`}
+    for(const x of P.l){const y=by[x.k];g+=`<path d="M${P.at?x0:L} ${y}H${W-R}" stroke="${x.c}" stroke-width="1.8" ${x.k==='buy'?'':'stroke-dasharray="6 4"'}/><text x="${W-R-5}" y="${x.k==='sl'?y+15:y-6}" font-size="13" font-weight="700" text-anchor="end" class="hl" fill="${x.c}">${x.n}</text>`}}
+  for(const t of tags)g+=`<rect x="${W-R+1}" y="${t.p-10}" width="${R-1}" height="20" rx="4" fill="${t.c}"/><text x="${W-R+6}" y="${t.p+4.5}" font-size="12.5" font-weight="700" fill="var(--onTag)">${num(t.v)}</text>`;
+  const old=TR.length?null:lastOld(s);$('toOld').hidden=!old||en<n;$('lvN').innerHTML=!P||en<n?'':P.note;
   svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.innerHTML=g+`<line id="cross" y1="${top}" y2="${bot}" stroke="var(--mute)" visibility="hidden"/>`;
   VW={bars,f,st,en,show,step,X,L,W,n};$('toNow').hidden=en===n;$('histT').textContent=en<n?`ดูย้อนหลังถึง ${day(bars[en-1].t)}`:'ลากกราฟไปทางขวาเพื่อดูย้อนหลัง';
 }
@@ -263,7 +283,7 @@ function draw(){
   svg.addEventListener('pointermove',e=>{if(!e.isPrimary)return;if(!g){if(e.pointerType==='mouse')tip(e);return}const dx=e.clientX-g.x;if(!g.on&&Math.abs(dx)<8)return;g.on=true;
     const en=Math.max(VW.show,Math.min(VW.n,Math.round(g.en-dx/VW.step)));if(en!==VW.en){viewT=en>=VW.n?null:VW.bars[en-1].t;draw()}});
   for(const t of['pointerup','pointercancel'])svg.addEventListener(t,()=>g=null);
-  $('toNow').onclick=()=>{viewT=null;draw()};new ResizeObserver(draw).observe(svg)}
+  $('toNow').onclick=()=>{viewT=null;draw()};$('toOld').onclick=()=>{const t=lastOld(S[tf]);if(t){viewT=S[tf].bars[Math.min(S[tf].bars.length-2,t.xi+4)].t;draw()}};new ResizeObserver(draw).observe(svg)}
 
 /* ---------- calculator ---------- */
 const C=['cMoney','cStep','cPrice','cFee','cGoal'],cSaved=ls.get('calc')||{};let plan=null;
