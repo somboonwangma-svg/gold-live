@@ -40,6 +40,13 @@ for (const tf of ['1h', '1d', '1wk']) {
   const bars = B.cleanBars(JSON.parse(fs.readFileSync(`${dir}/data/candles/${tf}.json`)).map(([t, o, h, l, c]) => ({ t, o, h, l, c })), tf);
   const now = bars.at(-1).t + 9e5, S = B.simulate(bars, B.lastClosed(bars, tf, now)), z = B.summarize(S, bars, 200 / 58800, t => B.fxAt(fx, t, 34.2, now));
   for (const t of S.trades) assert(t.sl < t.e && t.e < t.tp && t.xi > t.i);
+  if (tf !== '1h') {
+    const f = B.forecast(bars, S, { steps: 8 }), g = B.forecast(bars, S, { steps: 8 }), a = f.range(2), z8 = f.range(8), c = bars.at(-1).c;
+    assert.deepEqual([a, f.chance(8), f.buy], [g.range(2), g.chance(8), g.buy]);                 // same input, same answer
+    assert(z8.lo < a.lo && a.lo < c && c < a.hi && a.hi < z8.hi); assert(f.chance(2) <= f.chance(8) && f.chance(8) <= 1);
+    const k = S.trades.at(-1), b = bars.slice(0, k.i + 1), o = B.simulate(b, k.i), e = B.forecast(b, o, { steps: 20 });
+    assert(o.open && e.exit.tp > 0 && e.exit.sl > 0 && e.exit.tp + e.exit.sl <= 1 && e.buy === null);
+  }
   console.log(tf, `bars ${bars.length} trades ${z.n} win ${(z.w / z.n * 100).toFixed(0)}% avg ${(z.avg * 100).toFixed(2)}% growth ${(z.growth * 100).toFixed(1)}% hold ${(z.hold * 100).toFixed(1)}%`, B.status(S, bars).act);
 }
 console.log('ok');
