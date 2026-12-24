@@ -21,10 +21,6 @@ jobs:
       - run: node tests/bar_alert.test.js
       - name: Show the alert bot's messages without sending
         run: DRY_RUN=1 node scripts/bar_alert.js
-      - name: TEMP probe
-        run: |
-          curl -s -m 20 -w ' [%{http_code}]\n' https://api.gold-api.com/price/XAU
-          for u in 'spot' 'chart?symbol=xau&range=2y&interval=1d'; do curl -s -m 20 -D - -A 'Mozilla/5.0 (gold-live)' "https://xaus.com/api/v1/$u" | head -c 900; echo; done
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 17 }
       - name: Version
