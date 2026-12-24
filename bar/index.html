@@ -69,7 +69,7 @@ a{color:var(--blue)}
 <section data-tab="chart">
 <div class="seg" id="tfs"><button data-k="30m">30 นาที<small>…</small></button><button data-k="1h">1 ชั่วโมง<small>…</small></button><button data-k="1d">รายวัน<small>…</small></button><button data-k="1wk">รายสัปดาห์<small>…</small></button></div>
 <div class="card" aria-live="polite"><div id="act" class="a-wait">กำลังอ่านกราฟ…</div><p id="say"></p><div class="figs" id="plan"></div><ul class="chk" id="chk"></ul><p class="warn" id="risk" hidden></p></div>
-<div class="card" id="fc" hidden><h2 id="fcH"></h2><p id="fcS"></p><div class="figs" id="fcP"></div><h3>ราคาขายออกน่าจะอยู่ในช่วงนี้</h3><table><tbody id="fcR"></tbody></table><p class="mute" id="fcN"></p></div>
+<div class="card" id="fc" hidden><h2 id="fcH"></h2><p id="fcS"></p><div class="figs" id="fcP"></div><p class="mute" id="fcL"></p><h3>ราคาขายออกน่าจะอยู่ในช่วงนี้</h3><table><tbody id="fcR"></tbody></table><p class="mute" id="fcN"></p></div>
 <div class="card">
 <div class="hist"><span class="mute" id="histT"></span><button id="toOld" hidden>« รอบก่อน</button><button id="toNow" hidden>ไปล่าสุด »</button></div>
 <svg id="chart" role="img" aria-label="กราฟแท่งเทียนราคาทองแท่งเป็นบาท พร้อมจุดซื้อและจุดขาย"></svg>
@@ -116,9 +116,10 @@ a{color:var(--blue)}
 <div id="stN"></div></div>
 <div class="card"><h2>รายการซื้อขายย้อนหลัง</h2><p class="mute" id="trT"></p><div class="scroll"><table><thead><tr><th>ซื้อ</th><th>ขาย</th><th>ผลหลังหักส่วนต่าง</th></tr></thead><tbody id="tr"></tbody></table></div></div>
 <div class="card"><h2>สูตรคิดอย่างไร</h2>
-<p>ซื้อเมื่อแท่งปิดเหนือเส้น EMA50 และ EMA100 แรงส่ง MACD เป็นบวก และ RSI ยังไม่ร้อนเกินไป เป็นสูตรเดียวกับแอปทองสด แต่ใช้เฉพาะฝั่งซื้อ</p>
-<p>ขายทำกำไรที่ 2.25 เท่าของระยะแกว่งเฉลี่ย (ATR) และขายตัดขาดทุนที่ 1.5 เท่า สัญญาณซื้อยืนยันเมื่อแท่งปิดแล้วเท่านั้น จึงไม่กระพริบระหว่างวัน</p>
-<p>กราฟ 30 นาทีและ 1 ชั่วโมงซื้อเฉพาะเมื่อราคาปิดรายวันอยู่เหนือเส้น EMA50 ของกราฟรายวัน และตั้งขายทำกำไรที่ 4 เท่า ตัดขาดทุนที่ 2 เท่าของ ATR เพื่อให้กำไรคุ้มส่วนต่างร้านทอง</p>
+<p><b>รายวัน:</b> ซื้อเมื่อแท่งวันปิดสูงกว่าราคาสูงสุดของ 20 วันก่อนหน้า จึงรู้ราคาซื้อล่วงหน้า ขายทำกำไรที่ 4 เท่าของระยะแกว่งเฉลี่ย (ATR) และตัดขาดทุนที่ 2 เท่า</p>
+<p><b>รายสัปดาห์:</b> ซื้อเมื่อแท่งปิดเหนือเส้น EMA50 และ EMA100 แรงส่ง MACD เป็นบวก และ RSI ยังไม่ร้อนเกินไป ขายทำกำไรที่ 2.25 เท่าของ ATR และตัดขาดทุนที่ 1.5 เท่า</p>
+<p> สัญญาณซื้อยืนยันเมื่อแท่งปิดแล้วเท่านั้น จึงไม่กระพริบระหว่างวัน</p>
+<p><b>30 นาทีและ 1 ชั่วโมง:</b> ใช้เงื่อนไขซื้อเดียวกับรายสัปดาห์ แต่ซื้อเฉพาะเมื่อราคาปิดรายวันอยู่เหนือเส้น EMA50 ของกราฟรายวัน และตั้งขายทำกำไรที่ 4 เท่า ตัดขาดทุนที่ 2 เท่าของ ATR เพื่อให้กำไรคุ้มส่วนต่างร้านทอง</p>
 <p class="mute">ผลในอดีตไม่รับประกันอนาคต และแอปนี้ไม่ใช่คำแนะนำการลงทุน</p></div>
 </section>
 
@@ -146,7 +147,7 @@ const baht=n=>n==null||!isFinite(n)?'–':'฿'+num(n),sign=(n,f)=>(n>0?'+':n<0?
 const day=t=>new Date(t*1000).toLocaleDateString('th-TH',{day:'numeric',month:'short',year:'2-digit',timeZone:'Asia/Bangkok'}),dtm=t=>new Date(t*1000).toLocaleString('th-TH',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',timeZone:'Asia/Bangkok'});
 const fig=(k,v,s='',c='')=>`<div><small>${k}</small><b class="${c}">${v}</b>${s?`<small>${s}</small>`:''}</div>`;
 
-let shut=false,th=null,seen=null,hist=[],spot=null,fxLive=null,baseSpot=null,fxT=[],tf=TF[ls.get('tf')]?ls.get('tf'):'1d',viewT=null,VW=null;
+let shut=false,th=null,seen=null,hist=[],spot=null,fxLive=null,baseSpot=null,fxT=[],locks={},KL=null,tf=TF[ls.get('tf')]?ls.get('tf'):'1d',viewT=null,VW=null;
 // forecast horizons, and how often the 80% range held when replayed on past data (shorter, longer)
 const FC={'1d':{h:[5,20],u:'วันทำการ',ok:'77% และ 71%',from:'ส.ค. 68'},'1wk':{h:[2,8],u:'สัปดาห์',ok:'82% และ 79%',from:'ม.ค. 63'},'1h':{h:[4,24],u:'ชั่วโมง',ok:'82% และ 82%',from:'ก.ย. 69'},'30m':{h:[4,24],per:.5,u:'ชั่วโมง',ok:'79% และ 83%',from:'ธ.ค. 69'}},hz=(k,h)=>`${h*(FC[k].per||1)} ${FC[k].u}`;
 const raw={},S={};   // candles as loaded, and what the formula says about them
@@ -156,13 +157,17 @@ const spread=()=>th?th.barSell-th.barBuy:200,spreadPct=()=>th?spread()/th.barSel
 // what the association's price would be now, from how far world gold has moved since the last announcement
 const live=()=>th&&spot&&baseSpot?B.r50(th.barSell*spot/baseSpot):null;
 const fxOf=()=>{const n=now(),memo=new Map();return t=>{if(!memo.has(t))memo.set(t,B.fxAt(fxT,t,fxLive,n)||34);return memo.get(t)}};
-const perUsd=()=>{const l=live()||th?.barSell;return l&&spot?l/spot:spot&&fxLive?fxLive*B.PARITY:null};
-const asSell=u=>{const k=perUsd();return k?B.r50(u*k):null},asBuy=u=>{const v=asSell(u);return v==null?null:v-spread()};
+const perUsd=()=>{const l=th?.barSell;return l&&baseSpot?l/baseSpot:l&&spot?l/spot:spot&&fxLive?fxLive*B.PARITY:null};
+// Buy, target and stop prices are set once per candle: the baht-per-dollar factor of its close is kept (the bot's when it has one)
+const lockOf=(k,t)=>{const own=ls.get('lock')||{},v=locks[k]?.[t]??own[k]?.[t];if(v)return v;const n=th&&baseSpot?perUsd():null;if(n){own[k]=Object.fromEntries([...Object.entries(own[k]||{}),[t,n]].slice(-40));ls.set('lock',own)}return n};
+const setK=k=>{const s=S[k],c=s&&s.bars[s.sim.closed],o=s?.st.open;KL=(o&&(locks[k]?.[o.t]??ls.get('lock')?.[k]?.[o.t]))||(c&&lockOf(k,c.t))||perUsd()};
+const asSell=u=>KL?B.r50(u*KL):null,asBuy=u=>{const v=asSell(u);return v==null?null:v-spread()};
 
 async function get(u){const c=new AbortController(),t=setTimeout(()=>c.abort(),15000);try{const r=await fetch(u,{cache:'no-store',signal:c.signal});if(!r.ok)throw new Error(r.status);return await r.json()}finally{clearTimeout(t)}}
 async function loadTh(){
   try{const d=await get(RAW+'gold-th.json?'+Date.now());if(!(d.barSell>0&&d.barBuy>0))return;
     const old=th;th=d;if(old&&old.barSell!==d.barSell)notify('สมาคมฯ ปรับราคา',`ขายออก ${baht(d.barSell)} (${sb(d.barSell-old.barSell)}) รับซื้อ ${baht(d.barBuy)}`);
+    try{locks=await get(RAW+'bar-locks.json?'+Date.now())}catch(e){}
     if(seen!==d.changedAt){seen=d.changedAt;baseSpot=null;loadBase();try{hist=await get(RAW+'gold-th-history.json?'+Date.now())}catch(e){}showRounds()}
     ls.set('th',d);showAll()}catch(e){}
 }
@@ -186,8 +191,8 @@ async function loadBars(k){
 function solve(k){
   if(!raw[k]?.length||short(k)&&!raw['1d'])return;const n=now(),bars=B.withSpot(raw[k],k,n,spot),end=B.lastClosed(bars,k,n),X=B.exits(k),day1=short(k)&&B.dailyTrend(raw['1d']),dayAt=i=>day1(bars[i].t+B.SESSION[k]),
     sim=B.simulate(bars,end,{...X,gate:day1&&(i=>dayAt(i)?.up)}),trend=day1&&end>=0?dayAt(end):null,late=!!day1&&!shut&&!!spot&&(end<0||n-bars[end].t-B.SESSION[k]>5400),st=B.status(sim,bars),fx=fxOf();
-  S[k]={bars,sim,st,fx,X,trend,late,free:day1&&B.summarize(B.simulate(bars,end,X),bars,spreadPct(),fx),sum:B.summarize(sim,bars,spreadPct(),fx),fc:FC[k]&&B.forecast(bars,sim,{steps:FC[k].h[1],price:bars.at(-1).c,blocked:!!day1&&!trend?.up})};
-  if(late||!spot)return;const o=st.open||st.last,id=st.act+(o?o.t:''),was=ls.get('act.'+k);
+  S[k]={bars,sim,st,fx,X,trend,late,free:day1&&B.summarize(B.simulate(bars,end,X),bars,spreadPct(),fx),sum:B.summarize(sim,bars,spreadPct(),fx),fc:FC[k]&&B.forecast(bars,sim,{steps:FC[k].h[1],blocked:!!day1&&!trend?.up})};
+  if(late||!spot)return;setK(k);const o=st.open||st.last,id=st.act+(o?o.t:''),was=ls.get('act.'+k);
   if(was!==id){ls.set('act.'+k,id);if(was&&st.act==='buy')notify(`สัญญาณซื้อ กราฟ${TF[k].n}`,`ร้านขายออกประมาณ ${baht(asSell(o.e))} · ขายทำกำไรเมื่อรับซื้อถึง ${baht(asBuy(o.tp))} · ตัดขาดทุนที่ ${baht(asBuy(o.sl))}`);
     if(was&&st.act==='sell')notify(`สัญญาณขาย กราฟ${TF[k].n}`,o.win?'ราคาถึงเป้ากำไรของสูตรแล้ว':'ราคาหลุดจุดตัดขาดทุนของสูตรแล้ว')}
 }
@@ -203,7 +208,7 @@ function showHead(){
 }
 function showCall(){
   document.querySelectorAll('#tfs button').forEach(b=>{const k=b.dataset.k;b.classList.toggle('on',k===tf);b.setAttribute('aria-pressed',k===tf);b.lastElementChild.textContent=S[k]?S[k].late?'ข้อมูลช้า':ACT[S[k].st.act]:'…'});
-  const s=S[tf],A=$('act');$('plan').innerHTML=$('chk').innerHTML='';
+  setK(tf);const s=S[tf],A=$('act');$('plan').innerHTML=$('chk').innerHTML='';
   if(!s){A.className='a-wait';A.textContent='กำลังอ่านกราฟ…';$('say').textContent='';return}
   $('risk').hidden=!short(tf);if(short(tf)){const z=s.free;$('risk').textContent=`กราฟสั้นเสี่ยงกว่ารายวันและรายสัปดาห์ เพราะส่วนต่างร้านทองกินกำไรไปมาก สูตรจึงซื้อเฉพาะตอนที่แนวโน้มรายวันเป็นขาขึ้น${z.n?` ถ้าซื้อโดยไม่ดูแนวโน้มรายวัน ช่วง ${day(z.from)} ถึง ${day(z.to)} จะได้กำไร ${z.w} จาก ${z.n} ครั้ง เงินเปลี่ยนไป ${sp(z.growth)}`:''} เงื่อนไขนี้ยังไม่มีผลจริงให้ดู ให้ถือเป็นการทดลอง`}
   if(s.late){A.className='a-wait';A.textContent='กราฟยังไม่อัปเดต';const z=s.bars[s.sim.closed];$('say').textContent=`แหล่งข้อมูลส่งแท่งล่าสุดมาถึงแค่ ${z?dtm(z.t):'–'} จึงยังไม่บอกจุดซื้อขายของกราฟนี้ ดูกราฟรายวันแทนไปก่อน`;return}
@@ -214,27 +219,32 @@ function showCall(){
   if(act==='sell'){$('say').textContent=last.win?'ราคาถึงเป้ากำไรของสูตรแล้ว ถ้าซื้อตามรอบนี้ไว้ ขายทำกำไรได้':'ราคาหลุดจุดตัดขาดทุนของสูตรแล้ว ถ้าซื้อตามรอบนี้ไว้ ควรขายออก';
     const r=B.netReturn(last,spreadPct(),s.fx);$('plan').innerHTML=fig('ซื้อเมื่อ',at(last.t))+fig('ผลของรอบนี้หลังหักส่วนต่าง',sp(r),'',cl(r));return}
   if(short(tf))checks.unshift({k:'day',ok:!!s.trend?.up,v:s.trend?.v});
-  $('say').textContent=ready&&(!short(tf)||s.trend?.up)?'เงื่อนไขครบ แต่รอบก่อนเพิ่งจบ สูตรจะรอให้สัญญาณเริ่มรอบใหม่ก่อน':`ผ่านแล้ว ${checks.filter(c=>c.ok).length} จาก ${checks.length} ข้อ สูตรจะซื้อเมื่อครบทุกข้อตอนแท่ง${{'1d':'วัน','1wk':'สัปดาห์'}[tf]||' '+TF[tf].n+' '}ปิด`;
-  const T={day:v=>`แนวโน้มรายวันเป็นขาขึ้น${v?` (ขายออกเหนือ ${baht(asSell(v))})`:''}`,trend:v=>`แนวโน้มใหญ่เป็นขาขึ้น (ขายออกเหนือ ${baht(asSell(v))})`,mid:v=>`แนวโน้มกลางเป็นขาขึ้น (ขายออกเหนือ ${baht(asSell(v))})`,macd:()=>'แรงส่งของราคาเป็นบวก (MACD)',rsi:v=>`แรงซื้อพอดี ไม่อ่อนและไม่ร้อนเกิน (RSI ตอนนี้ ${num(v)} ควรอยู่ 50–70)`};
+  $('say').textContent=ready&&(!short(tf)||s.trend?.up)?'เงื่อนไขครบ แต่รอบก่อนเพิ่งจบ สูตรจะรอให้สัญญาณเริ่มรอบใหม่ก่อน':s.sim.look?'ซื้อเมื่อแท่งวันปิดแล้วผ่านเงื่อนไขนี้':`ผ่านแล้ว ${checks.filter(c=>c.ok).length} จาก ${checks.length} ข้อ สูตรจะซื้อเมื่อครบทุกข้อตอนแท่ง${{'1d':'วัน','1wk':'สัปดาห์'}[tf]||' '+TF[tf].n+' '}ปิด`;
+  const T={high:v=>`ราคาปิดสูงกว่าราคาสูงสุดของ 20 วันก่อนหน้า (ขายออกเหนือ ${baht(asSell(v))})`,day:v=>`แนวโน้มรายวันเป็นขาขึ้น${v?` (ขายออกเหนือ ${baht(asSell(v))})`:''}`,trend:v=>`แนวโน้มใหญ่เป็นขาขึ้น (ขายออกเหนือ ${baht(asSell(v))})`,mid:v=>`แนวโน้มกลางเป็นขาขึ้น (ขายออกเหนือ ${baht(asSell(v))})`,macd:()=>'แรงส่งของราคาเป็นบวก (MACD)',rsi:v=>`แรงซื้อพอดี ไม่อ่อนและไม่ร้อนเกิน (RSI ตอนนี้ ${num(v)} ควรอยู่ 50–70)`};
   $('chk').innerHTML=(checks||[]).map(c=>`<li><b class="${c.ok?'u':'d'}" aria-label="${c.ok?'ผ่าน':'ยังไม่ผ่าน'}">${c.ok?'✓':'✗'}</b><span>${T[c.k](c.v)}</span></li>`).join('');
 }
 const at=t=>short(tf)?dtm(t):day(t);
 // n trading days (or weeks, or short bars) from now; world gold is shut from Friday 22:00 to Sunday 23:00 UTC
 const closedAt=t=>{const d=new Date(t*1000),w=d.getUTCDay(),h=d.getUTCHours();return w===6||w===5&&h>=22||w===0&&h<23};
-const ahead=(k,n)=>{let t=now();if(k==='1wk')return t+n*604800;if(short(k)){while(n>0){t+=B.SESSION[k];if(!closedAt(t))n--}return t}while(n>0){t+=86400;if(new Date(t*1000).getUTCDay()%6)n--}return t};
+const ahead=(k,n)=>{const c=S[k].bars[S[k].sim.closed];let t=c?c.t+B.SESSION[k]:now();if(k==='1wk')return t+n*604800;if(short(k)){while(n>0){t+=B.SESSION[k];if(!closedAt(t))n--}return t}while(n>0){t+=86400;if(new Date(t*1000).getUTCDay()%6)n--}return t};
+// the next buy: a known price on the daily chart, else the middle of what the forecast expects
+const nextBuy=s=>s.sim.level?{mid:s.sim.level,atr:s.sim.A.atr[s.sim.closed],when:s.fc?.buy?.when||10}:s.fc?.buy;
+function setNote(k){const s=S[k],c=s?.bars[s.sim.closed];if(!c)return'';const n={'1d':'วัน','1wk':'สัปดาห์'}[k]||` ${TF[k].n} `,end=ahead(k,1);
+  return`ราคานี้ตั้งจากแท่ง${n}ที่ปิดเมื่อ ${dtm(c.t+B.SESSION[k])} น. ${now()>end+7200&&!shut?'กำลังรอข้อมูลแท่งใหม่':`และจะไม่เปลี่ยนจนกว่าแท่งถัดไปจะปิด (ราว ${dtm(end)} น.)`}`}
 function showForecast(){
-  const s=S[tf],f=s?.fc,c=FC[tf];$('fc').hidden=!f||s.late||!perUsd();if($('fc').hidden)return;
+  setK(tf);const s=S[tf],f=s?.fc,c=FC[tf];$('fc').hidden=!f||s.late||!perUsd();if($('fc').hidden)return;
   const [h1,h2]=c.h,pc=x=>num(Math.round(x*100))+'%',lv=x=>x>=.5?'สูง':x>=.2?'ปานกลาง':'ต่ำ',o=s.st.open;
   if(o){const x=f.exit,tp=asBuy(o.tp),sl=asBuy(o.sl),pay=asSell(o.e);$('fcH').textContent='คาดการณ์จังหวะขาย';
     $('fcS').textContent=`ภายใน ${hz(tf,h2)}ข้างหน้า โอกาสถึงเป้ากำไรก่อน ${pc(x.tp)} โอกาสโดนตัดขาดทุนก่อน ${pc(x.sl)} ที่เหลือคือยังไม่ถึงทั้งสองจุด`;
     $('fcP').innerHTML=fig('ขายทำกำไรเมื่อร้านรับซื้อถึง',baht(tp),x.when?`ถ้าถึง น่าจะราว ${at(ahead(tf,x.when))}`:'','u')+fig('ตัดขาดทุนเมื่อร้านรับซื้อลงถึง',baht(sl),`เสีย ${baht(pay-sl)} ต่อ 1 บาททอง`,'d')}
-  else{const p=f.chance(h2),b=f.buy;$('fcH').textContent='คาดการณ์จังหวะซื้อครั้งถัดไป';
-    if(!b||p<.02){$('fcS').textContent=short(tf)&&!s.trend?.up?'แนวโน้มรายวันยังเป็นขาลง สูตรจึงยังไม่ซื้อในกราฟนี้ รอให้กราฟรายวันกลับเป็นขาขึ้นก่อน':`ยังไม่เห็นจังหวะซื้อใน ${hz(tf,h2)}ข้างหน้า`;$('fcP').innerHTML=''}
+  else{const p=f.chance(h2),b=nextBuy(s);$('fcH').textContent='คาดการณ์จังหวะซื้อครั้งถัดไป';
+    if(!b||p<.02&&!s.sim.look){$('fcS').textContent=short(tf)&&!s.trend?.up?'แนวโน้มรายวันยังเป็นขาลง สูตรจึงยังไม่ซื้อในกราฟนี้ รอให้กราฟรายวันกลับเป็นขาขึ้นก่อน':`ยังไม่เห็นจังหวะซื้อใน ${hz(tf,h2)}ข้างหน้า`;$('fcP').innerHTML=''}
     else{const pay=asSell(b.mid),tp=asBuy(b.mid+s.X.tp*b.atr),sl=asBuy(b.mid-s.X.sl*b.atr);
-      $('fcS').textContent=`โอกาสเกิดสัญญาณซื้อใน ${hz(tf,h2)}ข้างหน้า: ${lv(p)} (${pc(p)})${p<.2?' ตอนนี้ยังไม่ต้องรีบ':''} ถ้าเกิด น่าจะเป็นราคาประมาณนี้`;
-      $('fcP').innerHTML=fig('ซื้อเมื่อร้านขายออกราว',baht(pay),`ช่วง ${num(asSell(b.lo))}–${num(asSell(b.hi))} · ราว ${at(ahead(tf,b.when))}`)+fig('แล้วขายทำกำไรเมื่อร้านรับซื้อถึง',baht(tp),`ได้กำไร ${baht(tp-pay)} ต่อ 1 บาททอง`,'u')+fig('ตัดขาดทุนเมื่อร้านรับซื้อลงถึง',baht(sl),`เสีย ${baht(pay-sl)} ต่อ 1 บาททอง`,'d')}}
+      $('fcS').textContent=s.sim.look?`จุดซื้อคือราคาสูงสุดของ 20 วันก่อนหน้า ในอดีตระหว่างรอ สัญญาณเกิดภายใน ${hz(tf,h2)}ราว 2 ใน 10 ครั้ง`:`โอกาสเกิดสัญญาณซื้อใน ${hz(tf,h2)}ข้างหน้า: ${lv(p)} (${pc(p)})${p<.2?' ตอนนี้ยังไม่ต้องรีบ':''} ถ้าเกิด น่าจะเป็นราคาประมาณนี้`;
+      $('fcP').innerHTML=fig(s.sim.look?'ซื้อเมื่อแท่งวันปิดและขายออกเหนือ':'ซื้อเมื่อร้านขายออกราว',baht(pay),s.sim.look?'':`ช่วง ${num(asSell(b.lo))}–${num(asSell(b.hi))} · ราว ${at(ahead(tf,b.when))}`)+fig('แล้วขายทำกำไรเมื่อร้านรับซื้อถึง',baht(tp),`ได้กำไร ${baht(tp-pay)} ต่อ 1 บาททอง`,'u')+fig('ตัดขาดทุนเมื่อร้านรับซื้อลงถึง',baht(sl),`เสีย ${baht(pay-sl)} ต่อ 1 บาททอง`,'d')}}
+  $('fcL').textContent=setNote(tf);
   $('fcR').innerHTML=c.h.map(h=>{const r=f.range(h);return`<tr><td>อีก ${hz(tf,h)}</td><td>${baht(asSell(r.lo))} – ${baht(asSell(r.hi))}</td></tr>`}).join('');
-  $('fcN').textContent=`จำลองราคา 600 แบบจากการแกว่งจริงที่ผ่านมา โดยไม่เดาว่าทองจะขึ้นหรือลง เมื่อทดสอบกับอดีตตั้งแต่ ${c.from} ราคาอยู่ในช่วงนี้จริง ${c.ok} ของเวลา ${short(tf)?'':'ราคาขอบล่างของช่วงไม่ใช่จุดซื้อ เพราะตั้งรอซื้อที่ขอบล่างแล้วได้ผลแย่กว่าซื้อทันทีในอดีต '}ส่วนเปอร์เซ็นต์โอกาสเป็นค่าคร่าว ๆ ของจริงเคยต่างไปมาก ให้ซื้อเมื่อแอปขึ้นคำว่า “ซื้อ” เท่านั้น`;
+  $('fcN').textContent=`จำลองราคา 600 แบบต่อจากราคาปิดของแท่งล่าสุดด้วยการแกว่งจริงที่ผ่านมา โดยไม่เดาว่าทองจะขึ้นหรือลง เมื่อทดสอบกับอดีตตั้งแต่ ${c.from} ราคาอยู่ในช่วงนี้จริง ${c.ok} ของเวลา ${short(tf)?'':'ราคาขอบล่างของช่วงไม่ใช่จุดซื้อ เพราะตั้งรอซื้อที่ขอบล่างแล้วได้ผลแย่กว่าซื้อทันทีในอดีต '}${s.sim.look?'':'ส่วนเปอร์เซ็นต์โอกาสเป็นค่าคร่าว ๆ ของจริงเคยต่างไปมาก '}ให้ซื้อเมื่อแอปขึ้นคำว่า “ซื้อ” เท่านั้น`;
 }
 function showRounds(){
   const h=hist.slice(-13);$('rounds').innerHTML=h.length>1?h.slice(1).map((x,i)=>{const d=x.barSell-h[i].barSell;return`<tr><td>${dtm(Date.parse(x.changedAt)/1000)}</td><td>${num(x.barSell)}</td><td>${num(x.barBuy)}</td><td class="${cl(d)}">${d?sign(d,num):'0'}</td></tr>`}).reverse().join(''):'<tr><td colspan="4" class="mute">ยังโหลดไม่ได้</td></tr>';
@@ -243,11 +253,11 @@ function showRounds(){
 /* ---------- chart, in baht at the shop's selling price ---------- */
 // The prices the chart should point at: the open signal, else the next one expected, else the level price must regain
 function levels(s){
-  if(s.late||!perUsd())return null;const o=s.st.open,A=s.sim.A,i=s.sim.closed,T=(k,n,u,c,sell)=>({k,n,u,c,v:sell?asBuy(u):asSell(u)}),up='var(--up)',dn='var(--dn)',go='var(--gold)';
+  setK(tf);  if(s.late||!perUsd())return null;const o=s.st.open,A=s.sim.A,i=s.sim.closed,T=(k,n,u,c,sell)=>({k,n,u,c,v:sell?asBuy(u):asSell(u)}),up='var(--up)',dn='var(--dn)',go='var(--gold)';
   const three=(e,tp,sl,n)=>[T('tp','ขายทำกำไร',tp,up,1),T('buy',n,e,go),T('sl','ตัดขาดทุน',sl,dn,1)],say=(l,h)=>`<b>${h}</b> ซื้อ ${baht(l[1].v)} · ขายทำกำไร ${baht(l[0].v)} · ตัดขาดทุน ${baht(l[2].v)}`;
   if(o){const l=three(o.e,o.tp,o.sl,'จุดซื้อ');return{l,note:say(l,'รอบนี้:')}}
-  const f=s.fc,b=f?.buy,p=f?f.chance(FC[tf].h[1]):0;
-  if(b&&p>=.02){const l=three(b.mid,b.mid+s.X.tp*b.atr,b.mid-s.X.sl*b.atr,'รอซื้อ');return{l,at:b.when,note:say(l,`รอบถัดไป (คาดการณ์ โอกาสเกิด ${num(p*100)}%):`)+' · ยังไม่ใช่สัญญาณซื้อตอนนี้'}}
+  const f=s.fc,b=nextBuy(s),p=f?f.chance(FC[tf].h[1]):0;
+  if(b&&(p>=.02||s.sim.look)&&!(short(tf)&&!s.trend?.up)){const l=three(b.mid,b.mid+s.X.tp*b.atr,b.mid-s.X.sl*b.atr,'รอซื้อ');return{l,at:b.when,note:say(l,s.sim.look?'รอบถัดไป:':`รอบถัดไป (โอกาสเกิดใน ${hz(tf,FC[tf].h[1])} ${num(p*100)}%):`)+' · ยังไม่ใช่สัญญาณซื้อตอนนี้ · '+setNote(tf)}}
   if(short(tf)&&!s.trend?.up)return{l:[],note:'ยังไม่มีจุดซื้อ เพราะแนวโน้มรายวันยังเป็นขาลง'};
   if(i<0||A.e100[i]==null)return null;const u=Math.max(A.e50[i],A.e100[i]);return u>A.c[i]?{l:[T('buy','ต้องขึ้นเหนือ',u,go)],note:`ยังไม่มีจังหวะซื้อใกล้ ๆ นี้ ราคาขายออกต้องกลับขึ้นเหนือ ${baht(asSell(u))} ก่อน`}:null;
 }
@@ -259,11 +269,11 @@ function draw(){
   let en=n;if(viewT!=null){while(en>show&&bars[en-1].t>viewT)en--;if(en===n)viewT=null}const P=levels(s),fut=P&&P.at?Math.max(0,Math.round(show*.3)-(n-en)):0; // room on the right for what is expected next
   const st=Math.max(0,en-show+fut),step=(W-L-R)/show,X=i=>L+(i-st+.5)*step;
   const f=bars.map(b=>F(b.t)),TR=[...sim.trades,...(sim.open?[sim.open]:[])].filter(t=>t.i<en&&(t.xi??n)>=st);
-  const v=[];for(let i=st;i<en;i++){v.push(bars[i].h*f[i],bars[i].l*f[i]);for(const e of [sim.A.e50[i],sim.A.e100[i]])if(e!=null)v.push(e*f[i])}for(const t of TR)v.push(t.tp*F(t.t),t.sl*F(t.t));if(P&&en===n)for(const x of P.l)v.push(x.u*k0);
+  const v=[];for(let i=st;i<en;i++){v.push(bars[i].h*f[i],bars[i].l*f[i]);for(const e of [sim.A.e50[i],sim.A.e100[i]])if(e!=null)v.push(e*f[i])}for(const t of TR)v.push(t.tp*F(t.t),t.sl*F(t.t));if(P&&en===n)for(const x of P.l)v.push(x.u*KL);
   let lo=Math.min(...v),hi=Math.max(...v);const pad=(hi-lo)*.06||1;lo-=pad;hi+=pad;const Y=u=>bot-(u-lo)/(hi-lo)*(bot-top);
   let g='';const q=[50,100,250,500,1000,2500,5000,10000,20000].find(q=>(hi-lo)/q<=6)||50000;
   // price tags on the axis, pushed apart so that none overlaps
-  const tags=en===n?[{y:Y(bars[n-1].c*f[n-1]),v:B.r50(bars[n-1].c*f[n-1]),c:'var(--tag)'},...(P?P.l.map(x=>({y:Y(x.u*k0),v:x.v,c:x.c})):[])].sort((a,b)=>a.y-b.y):[];
+  const tags=en===n?[{y:Y(bars[n-1].c*f[n-1]),v:B.r50(bars[n-1].c*f[n-1]),c:'var(--tag)'},...(P?P.l.map(x=>({y:Y(x.u*KL),v:x.v,c:x.c})):[])].sort((a,b)=>a.y-b.y):[];
   tags.forEach((t,i)=>t.p=Math.max(t.y,top,i?tags[i-1].p+21:0));for(let i=tags.length-1,m=bot;i>=0;i--){tags[i].p=Math.min(tags[i].p,m);m=tags[i].p-21}
   for(let u=Math.ceil(lo/q)*q;u<hi;u+=q)if(tags.some(t=>Math.abs(t.p-Y(u))<17))g+=`<line x1="${L}" x2="${W-R}" y1="${Y(u)}" y2="${Y(u)}" stroke="var(--line)"/>`;else g+=`<line x1="${L}" x2="${W-R}" y1="${Y(u)}" y2="${Y(u)}" stroke="var(--line)"/><text x="${W-R+5}" y="${Y(u)+4}" font-size="12" fill="var(--mute)">${num(u)}</text>`;
   for(const t of TR){const x1=X(Math.max(t.i,st)),x2=t.xi==null||t.xi>=en?W-R:X(t.xi),c=F(t.t),e=Y(t.e*c),a=Y(t.tp*c),z=Y(t.sl*c),w=Math.max(1,x2-x1);
@@ -275,7 +285,7 @@ function draw(){
     if(t.xi!=null&&t.xi<en){const y=Y(t.x*F(t.t)),col=t.win?'var(--up)':'var(--dn)';g+=`<circle cx="${X(t.xi)}" cy="${y}" r="4" fill="${col}"/><text x="${cx(X(t.xi))}" y="${t.win?Math.max(y-8,12):y+17}" font-size="12" font-weight="700" text-anchor="middle" class="hl" fill="${col}">${t.win?'ขายกำไร':'ตัดขาดทุน'}</text>`}}
   const tl=t=>short(tf)?dtm(t):tf==='1d'?new Date(t*1000).toLocaleDateString('th-TH',{day:'numeric',month:'short'}):new Date(t*1000).toLocaleDateString('th-TH',{month:'short',year:'2-digit'});
   [[st,'start',L],[Math.floor((st+en-1)/2),'middle',X((st+en-1)/2)],[en-1,'end',Math.min(W-R,X(en-1)+12)]].forEach(([i,a,x])=>g+=`<text x="${x}" y="${H-6}" font-size="12" text-anchor="${a}" fill="var(--mute)">${tl(bars[i].t)}</text>`);
-  if(P&&en===n){const x0=X(n-1)+step,xb=P.at?Math.min(X(n-1+P.at),W-R-step*4):x0,by=Object.fromEntries(P.l.map(x=>[x.k,Y(x.u*k0)]));
+  if(P&&en===n){const x0=X(n-1)+step,xb=P.at?Math.min(X(n-1+P.at),W-R-step*4):x0,by=Object.fromEntries(P.l.map(x=>[x.k,Y(x.u*KL)]));
     if(P.at){g+=`<rect x="${x0}" y="${top}" width="${W-R-x0}" height="${bot-top}" fill="var(--gold)" opacity=".07"/><path d="M${x0} ${top}V${bot}" stroke="var(--mute)" stroke-dasharray="2 4"/><text x="${(x0+W-R)/2}" y="${bot-6}" font-size="12" text-anchor="middle" class="hl" fill="var(--mute)">คาดการณ์</text>
       <rect x="${xb}" y="${by.tp}" width="${W-R-xb}" height="${by.buy-by.tp}" fill="var(--up)" opacity=".16"/><rect x="${xb}" y="${by.buy}" width="${W-R-xb}" height="${by.sl-by.buy}" fill="var(--dn)" opacity=".16"/><path d="M${X(n-1)} ${Y(bars[n-1].c*f[n-1])}L${xb} ${by.buy}" stroke="var(--gold)" stroke-dasharray="3 4"/><circle cx="${xb}" cy="${by.buy}" r="5" fill="var(--gold)" stroke="var(--panel)" stroke-width="2"/>`}
     for(const x of P.l){const y=by[x.k];g+=`<path d="M${P.at?x0:L} ${y}H${W-R}" stroke="${x.c}" stroke-width="1.8" ${x.k==='buy'?'':'stroke-dasharray="6 4"'}/><text x="${W-R-5}" y="${x.k==='sl'?y+15:y-6}" font-size="13" font-weight="700" text-anchor="end" class="hl" fill="${x.c}">${x.n}</text>`}}

@@ -36,23 +36,31 @@ assert.equal(B.status(B.simulate(cut, first.i), cut).act, 'buy'); assert.equal(B
 
 // short charts: a quote after the hour starts a new bar, exits sit further away, and a buy needs the daily trend
 r = B.cleanBars([bar(D, 10), bar(D + 3900, 12)], '1h'); assert.equal(r.length, 2);
-assert.deepEqual([B.exits('30m').tp, B.exits('1h').sl, B.exits('1d').tp], [4, 2, 2.25]);
+assert.deepEqual([B.exits('30m').tp, B.exits('1h').sl, B.exits('1wk').tp], [4, 2, 2.25]);
 const trend = B.dailyTrend(up), end = up[150].t + B.SESSION['1d']; assert.equal(trend(end).up, up[150].c > trend(end).v); assert.equal(trend(end - 1).v, B.dailyTrend(up.slice(0, 150))(end).v); assert.equal(trend(D), null);
 const free = B.simulate(up, 199, B.exits('1h')), none = B.simulate(up, 199, { ...B.exits('1h'), gate: () => false });
 assert(free.trades.length + !!free.open > 0); assert.equal(none.trades.length + !!none.open, 0); assert.deepEqual(B.simulate(up, 199, { ...B.exits('1h'), gate: () => true }).trades, free.trades);
 assert.equal(B.forecast(up, none, { steps: 8, blocked: true }).buy, null);
 
+// daily rule: the level is known a day ahead, stays put while the bar forms, and only a close above it buys
+const day = B.exits('1d'), flat = [...up.slice(0, 150).map(x => ({ ...x, o: 100, h: 101, l: 99, c: 100 }))], next = c => [...flat, { t: flat.at(-1).t + 86400, o: 100, h: c + .5, l: 99.5, c }];
+assert.equal(B.simulate(flat, 149, day).level, 101);
+for (const c of [100.9, 103]) assert.deepEqual([B.simulate(next(c), 149, day).level, B.simulate(next(c), 149, day).open], [101, null]);
+assert.equal(B.simulate(next(100.9), 150, day).open, null); const got = B.simulate(next(103), 150, day).open; assert(got.e === 103 && got.sl < 101 && got.tp > 103);
+// the forecast starts from the last close, so a moving live price does not change it
+{ const f = c => { const b = [...up, { ...up[199], t: up[199].t + 86400, c, h: Math.max(up[199].h, c) }]; const x = B.forecast(b, B.simulate(b, 199, day), { steps: 8 }); return [x.range(8), x.chance(8), x.buy]; }; assert.deepEqual(f(up[199].c + .2), f(up[199].c + .9)); }
+
 // archived candles
 const fx = JSON.parse(fs.readFileSync(dir + '/bar/fx.json'));
 for (const tf of ['1h', '1d', '1wk']) {
   const bars = B.cleanBars(JSON.parse(fs.readFileSync(`${dir}/data/candles/${tf}.json`)).map(([t, o, h, l, c]) => ({ t, o, h, l, c })), tf);
-  const now = bars.at(-1).t + 9e5, S = B.simulate(bars, B.lastClosed(bars, tf, now)), z = B.summarize(S, bars, 200 / 58800, t => B.fxAt(fx, t, 34.2, now));
+  const now = bars.at(-1).t + 9e5, rule = B.exits(tf), S = B.simulate(bars, B.lastClosed(bars, tf, now), rule), z = B.summarize(S, bars, 200 / 58800, t => B.fxAt(fx, t, 34.2, now));
   for (const t of S.trades) assert(t.sl < t.e && t.e < t.tp && t.xi > t.i);
   if (tf !== '1h') {
     const f = B.forecast(bars, S, { steps: 8 }), g = B.forecast(bars, S, { steps: 8 }), a = f.range(2), z8 = f.range(8), c = bars.at(-1).c;
     assert.deepEqual([a, f.chance(8), f.buy], [g.range(2), g.chance(8), g.buy]);                 // same input, same answer
     assert(z8.lo < a.lo && a.lo < c && c < a.hi && a.hi < z8.hi); assert(f.chance(2) <= f.chance(8) && f.chance(8) <= 1);
-    const k = S.trades.at(-1), b = bars.slice(0, k.i + 1), o = B.simulate(b, k.i), e = B.forecast(b, o, { steps: 20 });
+    const k = S.trades.at(-1), b = bars.slice(0, k.i + 1), o = B.simulate(b, k.i, rule), e = B.forecast(b, o, { steps: 20 });
     assert(o.open && e.exit.tp > 0 && e.exit.sl > 0 && e.exit.tp + e.exit.sl <= 1 && e.buy === null);
   }
   console.log(tf, `bars ${bars.length} trades ${z.n} win ${(z.w / z.n * 100).toFixed(0)}% avg ${(z.avg * 100).toFixed(2)}% growth ${(z.growth * 100).toFixed(1)}% hold ${(z.hold * 100).toFixed(1)}%`, B.status(S, bars).act);
