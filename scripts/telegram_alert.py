@@ -1,10 +1,11 @@
-"""Send Telegram alerts for the app's signals while the app is closed.
+"""Send phone alerts for the app's signals while the app is closed, through ntfy.sh or Telegram.
 
 Alerts: new signal, re-entry point reached, daily breakout plan entry, target hit, stop hit, and a changed
 Thai gold bar price. Reads the files the earlier workflow steps refresh, and remembers what it has already
-sent in data/alert-state.json (public, so it never holds the token or the chat id).
+sent in data/alert-state.json (public, so it never holds the topic, the token or the chat id).
 
-Needs the repo secrets TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID; without them it does nothing.
+Uses ntfy when the repo secret NTFY_TOPIC is set (whoever knows the topic can read and post), else Telegram with
+TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID; without either it does nothing.
 DRY_RUN=1 prints the messages instead of sending them and leaves the state file alone."""
 import json, os, time, urllib.error, urllib.request
 
@@ -176,10 +177,32 @@ def thai_text(th, old):
         f"สมาคมค้าทองคำ {th.get('announced') or ''}" + (f" (ครั้งที่ {th['round']})" if th.get("round") else "")])
 
 
+def ntfy(text):
+    title, _, rest = text.partition("\n")
+    chunks = [""]
+    for line in rest.split("\n"):  # ntfy turns a message over 4,096 bytes into an attachment
+        if len((chunks[-1] + line).encode()) > 3800:
+            chunks.append("")
+        chunks[-1] += line + "\n"
+    for c in chunks:
+        body = json.dumps({"topic": os.environ["NTFY_TOPIC"].strip(), "title": title, "message": c.strip() or title}).encode()
+        try:
+            urllib.request.urlopen(urllib.request.Request("https://ntfy.sh/", body, {"Content-Type": "application/json"}), timeout=20).close()
+        except urllib.error.HTTPError as e:  # never the topic: this log is public
+            print(f"::warning::ntfy refused the message: {e.code}")
+            return False
+        except Exception as e:
+            print(f"::warning::ntfy not reachable: {type(e).__name__}")
+            return False
+    return True
+
+
 def send(text):
     if os.environ.get("DRY_RUN"):
         print("--- would send\n" + text)
         return True
+    if os.environ.get("NTFY_TOPIC"):
+        return ntfy(text)
     body = json.dumps({"chat_id": os.environ["TELEGRAM_CHAT_ID"].strip(), "text": text}).encode()
     url = f"https://api.telegram.org/bot{os.environ['TELEGRAM_BOT_TOKEN'].strip()}/sendMessage"
     try:
@@ -229,8 +252,8 @@ def run(state, trades, m5, th, wb, now, deliver):
 
 def main():
     dry = os.environ.get("DRY_RUN")
-    if not dry and not (os.environ.get("TELEGRAM_BOT_TOKEN") and os.environ.get("TELEGRAM_CHAT_ID")):
-        print("Telegram secrets not set, no alerts sent")
+    if not dry and not os.environ.get("NTFY_TOPIC") and not (os.environ.get("TELEGRAM_BOT_TOKEN") and os.environ.get("TELEGRAM_CHAT_ID")):
+        print("No ntfy topic or Telegram secrets set, no alerts sent")
         return
     state = json.load(open(STATE)) if os.path.exists(STATE) else {}
     th = json.load(open("data/gold-th.json", encoding="utf-8")) if os.path.exists("data/gold-th.json") else None

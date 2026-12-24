@@ -1,7 +1,8 @@
-// Telegram alerts for the gold bar app: a buy point coming up, a confirmed buy, and the sell points (target or stop).
+// Phone alerts for the gold bar app: a buy point coming up, a confirmed buy, and the sell points (target or stop).
 // Runs the app's own rules (bar/core.js) on the candles the earlier workflow steps refresh, and remembers what it has
-// sent in data/bar-alert-state.json (public, so it never holds the token or the chat id).
-// Needs the repo secrets TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID; without them it does nothing.
+// sent in data/bar-alert-state.json (public, so it never holds the topic, the token or the chat id).
+// Sends through ntfy.sh when the repo secret NTFY_TOPIC is set (whoever knows the topic can read and post, so it stays
+// out of this public repo), else through Telegram with TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID, else does nothing.
 // DRY_RUN=1 prints the messages instead of sending them and leaves the state file alone.
 const fs = require('fs'), path = require('path'), B = require('../bar/core.js');
 const DATA = path.join(__dirname, '..', 'data'), STATE = path.join(DATA, 'bar-alert-state.json');
@@ -73,8 +74,21 @@ async function run(state, { raw, spot, th, px, now }, send) {
 }
 const pick = ({ t, e, sl, tp }) => ({ t, e, sl, tp });
 
-async function telegram(text) {
+async function ntfy(text) {
+  const [title, ...rest] = text.split('\n');
+  try {
+    const r = await fetch('https://ntfy.sh/', { method: 'POST', signal: AbortSignal.timeout(20000), headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ topic: process.env.NTFY_TOPIC.trim(), title, message: rest.filter(x => x !== LINK).join('\n').trim(), click: LINK, priority: 4 }) });
+    if (r.ok) return true;
+    console.log(`::warning::ntfy refused the message: ${r.status}`); // never the topic: this log is public
+  } catch (e) { console.log(`::warning::ntfy not reachable: ${e.name}`); }
+  return false;
+}
+async function deliver(text) {
   if (process.env.DRY_RUN) { console.log('--- would send\n' + text); return true; }
+  return process.env.NTFY_TOPIC ? ntfy(text) : telegram(text);
+}
+async function telegram(text) {
   try {
     const r = await fetch(`https://api.telegram.org/bot${process.env.TELEGRAM_BOT_TOKEN.trim()}/sendMessage`, { method: 'POST', signal: AbortSignal.timeout(20000),
       headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ chat_id: process.env.TELEGRAM_CHAT_ID.trim(), text, disable_web_page_preview: true }) });
@@ -85,7 +99,7 @@ async function telegram(text) {
 }
 
 async function main() {
-  if (!process.env.DRY_RUN && !(process.env.TELEGRAM_BOT_TOKEN && process.env.TELEGRAM_CHAT_ID)) return console.log('Telegram secrets not set, no gold bar alerts sent');
+  if (!process.env.DRY_RUN && !process.env.NTFY_TOPIC && !(process.env.TELEGRAM_BOT_TOKEN && process.env.TELEGRAM_CHAT_ID)) return console.log('No ntfy topic or Telegram secrets set, no gold bar alerts sent');
   const now = Math.floor(Date.now() / 1000), th = read('gold-th.json'), m5 = read('candles/5m.json') || [], q = m5[m5.length - 1];
   let spot = q && now - q[0] < FRESH ? q[4] : null;
   if (!spot) try { // the candle feed is behind; second free source for the price alone
@@ -94,7 +108,7 @@ async function main() {
   } catch (e) { console.log('no second price:', e.name); }
   console.log('candles until', q && new Date(q[0] * 1000).toISOString(), 'spot', spot);
   const px = th && shop(th, m5, spot); if (!px) return console.log('no Thai price yet');
-  const state = await run(read('bar-alert-state.json') || {}, { raw: { '1d': candles('1d'), '1wk': candles('1wk') }, spot, th, px, now }, telegram);
+  const state = await run(read('bar-alert-state.json') || {}, { raw: { '1d': candles('1d'), '1wk': candles('1wk') }, spot, th, px, now }, deliver);
   if (!process.env.DRY_RUN && state.follow) fs.writeFileSync(STATE, JSON.stringify(state));
   console.log('following', (state.follow || []).length);
 }

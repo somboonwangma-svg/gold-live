@@ -27,15 +27,17 @@ jobs:
       - run: python3 scripts/snapshot.py || echo 'snapshot failed'
       - run: python3 scripts/paper.py || echo '::warning::paper portfolio failed'
       - run: python3 scripts/signal_log.py || echo "signal log failed"
-      - name: Telegram alerts
+      - name: Phone alerts for gold spot
         run: python3 scripts/telegram_alert.py || echo "::warning::telegram alerts failed"
         env:
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           DRY_RUN: ${{ github.ref != 'refs/heads/main' && '1' || '' }}
-      - name: Telegram alerts for the gold bar app
+      - name: Phone alerts for the gold bar app
         run: node scripts/bar_alert.js || echo "::warning::gold bar alerts failed"
         env:
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           DRY_RUN: ${{ github.ref != 'refs/heads/main' && '1' || '' }}
