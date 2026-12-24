@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ทองแท่ง</title>
+<meta name="theme-color" content="#8c1717">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--red:#8c1717;--leaf:#f0c75e;--bg:light-dark(#fbf6ec,#160f0c);--ink:light-dark(#2a1410,#f5e8d8);--mute:light-dark(#74594d,#b89f90);--panel:light-dark(#fff,#221815);--line:light-dark(#e9dccb,#41302a);--gold:light-dark(#8f6508,#f0c75e);--up:light-dark(#0b7a43,#45cf88);--dn:light-dark(#c42d18,#ff7a63);--blue:light-dark(#2357c7,#86abff)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans Thai",system-ui,sans-serif;overflow-x:clip;padding-bottom:calc(72px + env(safe-area-inset-bottom));font-variant-numeric:tabular-nums}
+.w{max-width:760px;margin:0 auto}
+header{background:var(--red);color:#fff3dc;padding:12px 14px 14px;padding-top:max(12px,env(safe-area-inset-top))}
+.top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+h1{font-size:18px;margin:0;color:var(--leaf)}
+#dot{font-size:13px;display:flex;align-items:center;gap:6px}#dot i{width:9px;height:9px;border-radius:50%;background:#c99;flex:none}#dot.live i{background:#5fe39c}
+.board{display:grid;grid-template-columns:1fr 1fr;margin-top:10px;border:2px solid var(--leaf);border-radius:6px}
+.board div{padding:8px 12px 6px}.board div+div{border-left:2px solid var(--leaf)}
+.board small{display:block;font-size:14px}.board b{display:block;font-size:clamp(29px,9.2vw,44px);line-height:1.15;color:var(--leaf)}
+#ann,#next{font-size:14px;margin:8px 0 0}#next b{color:var(--leaf)}
+main{padding:0 12px 24px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px;margin-top:12px}
+h2{font-size:19px;line-height:1.35;margin:0 0 6px}h3{font-size:16px;margin:16px 0 4px}
+p{margin:6px 0}.mute{color:var(--mute);font-size:14px}
+[data-tab].hid{display:none!important}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:6px;margin-top:12px}
+button,.btn{font:inherit;min-height:44px;padding:8px 14px;border-radius:9px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
+.seg button{flex-direction:column;line-height:1.25;padding:6px 4px}.seg small{font-size:13px;color:var(--mute)}.seg .on{border:2px solid var(--red);font-weight:700}
+@media(prefers-color-scheme:dark){.seg .on{border-color:var(--leaf)}}
+button.pri{background:var(--red);color:#fff3dc;border-color:var(--red);font-weight:600}
+button[hidden]{display:none}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+#act{font-size:34px;font-weight:700;line-height:1.15}.a-buy,.u{color:var(--up)}.a-sell,.d{color:var(--dn)}.a-hold,.a-wait{color:var(--gold)}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr));gap:10px 14px;margin-top:10px}
+.figs small{display:block;font-size:13.5px;color:var(--mute);line-height:1.4}.figs b{font-size:20px;line-height:1.35}
+.chk{list-style:none;margin:8px 0 0;padding:0}.chk li{display:grid;grid-template-columns:24px 1fr;padding:6px 0;border-top:1px solid var(--line);font-size:15px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
+#chart{width:100%;height:330px;display:block;touch-action:pan-y;cursor:grab;user-select:none;-webkit-user-select:none;margin-top:4px}
+svg text{font-family:inherit}svg .hl{paint-order:stroke;stroke:var(--panel);stroke-width:3px;stroke-linejoin:round}
+.hist{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:10px 12px;margin-top:8px}
+label{display:flex;flex-direction:column;justify-content:flex-end;font-size:14px;color:var(--mute);gap:2px}
+input,select,textarea{font:inherit;width:100%;min-height:44px;padding:6px 10px;border-radius:9px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+table{width:100%;border-collapse:collapse;font-size:15px;margin-top:8px}th,td{text-align:right;padding:7px 4px;border-top:1px solid var(--line)}th:first-child,td:first-child{text-align:left}th{font-size:13px;font-weight:400;color:var(--mute)}
+.scroll{overflow-x:auto}
+.lot{border-top:1px solid var(--line);padding:12px 0}.lot:first-child{border-top:0}
+.lot .hd{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-weight:600}
+.warn{border-left:4px solid var(--gold);padding:2px 0 2px 12px;margin:10px 0;font-size:15px}
+#nav{position:fixed;inset:auto 0 0 0;display:grid;grid-template-columns:repeat(5,1fr);background:var(--panel);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);z-index:9}
+#nav button{border:0;white-space:nowrap;border-radius:0;background:none;font-size:14px;min-height:58px;padding:4px 1px;color:var(--mute)}
+@media(max-width:350px){#nav button{font-size:12.5px}}
+#nav .on{color:var(--ink);font-weight:700;box-shadow:inset 0 3px 0 var(--red)}
+#log{font-size:14px;padding-left:18px}
+a{color:var(--blue)}
+</style>
+</head>
+<body>
+<header><div class="w">
+<div class="top"><h1>ทองแท่ง 96.5%</h1><span id="dot"><i></i><span id="dotT">กำลังเชื่อมต่อ…</span></span></div>
+<div class="board"><div><small>เราซื้อ (ร้านขายออก)</small><b id="pS">–</b></div><div><small>เราขายคืน (ร้านรับซื้อ)</small><b id="pB">–</b></div></div>
+<p id="ann">กำลังโหลดราคาประกาศสมาคมค้าทองคำ…</p><p id="next"></p>
+</div></header>
+<main><div class="w">
+
+<section data-tab="chart">
+<div class="seg" id="tfs"><button data-k="1d">รายวัน<small>…</small></button><button data-k="1wk">รายสัปดาห์<small>…</small></button><button data-k="1h">1 ชั่วโมง<small>ดูอย่างเดียว</small></button></div>
+<div class="card" aria-live="polite"><div id="act" class="a-wait">กำลังอ่านกราฟ…</div><p id="say"></p><div class="figs" id="plan"></div><ul class="chk" id="chk"></ul></div>
+<div class="card">
+<div class="hist"><span class="mute" id="histT"></span><button id="toNow" hidden>ไปล่าสุด »</button></div>
+<svg id="chart" role="img" aria-label="กราฟแท่งเทียนราคาทองแท่งเป็นบาท พร้อมจุดซื้อและจุดขาย"></svg>
+<p class="mute" id="tip">แตะกราฟเพื่อดูราคาแต่ละแท่ง</p>
+<p class="mute">เส้นน้ำเงิน EMA50 · เส้นทอง EMA100 · กราฟเป็นราคาฝั่งขายออกโดยประมาณ คิดจากราคาทองโลกและค่าเงินบาทของช่วงนั้น ไม่ใช่ราคาประกาศจริงในอดีต</p>
+</div>
+<div class="card"><h2>ประกาศล่าสุด</h2><div class="scroll"><table><thead><tr><th>เวลา</th><th>ขายออก</th><th>รับซื้อ</th><th>เปลี่ยน</th></tr></thead><tbody id="rounds"><tr><td colspan="4" class="mute">กำลังโหลด…</td></tr></tbody></table></div></div>
+</section>
+
+<section data-tab="calc">
+<div class="card"><h2>มีงบเท่านี้ ซื้อได้เท่าไร</h2>
+<div class="grid">
+<label>งบที่มี (บาท)<input type="number" id="cMoney" inputmode="decimal" min="0" value="100000"></label>
+<label>ซื้อทีละ<select id="cStep"><option value="1">1 บาททองคำ</option><option value="0.5">2 สลึง</option><option value="0.25">1 สลึง</option><option value="5">5 บาททองคำ</option><option value="10">10 บาททองคำ</option></select></label>
+<label>ราคาซื้อ (บาทละ)<input type="number" id="cPrice" inputmode="decimal" min="0"></label>
+<label>ค่าบล็อก/ค่าธรรมเนียม (ต่อ 1 บาททอง)<input type="number" id="cFee" inputmode="decimal" min="0" value="0"></label>
+<label>อยากได้กำไร (บาท)<input type="number" id="cGoal" inputmode="decimal" min="0" value="1000"></label>
+</div>
+<div class="figs" id="cRes"></div>
+<div class="row"><button class="pri" id="cSave">บันทึกว่าซื้อแล้ว</button></div>
+</div>
+<div class="card"><h2>ถ้าราคาขึ้นหรือลง</h2><p class="mute" id="cNote"></p><table><thead><tr><th>ราคาขยับ</th><th>ร้านรับซื้อ</th><th>กำไร/ขาดทุน</th></tr></thead><tbody id="cTbl"></tbody></table></div>
+</section>
+
+<section data-tab="mine">
+<div class="card"><h2>ทองของฉัน</h2><div class="figs" id="mSum"></div><div id="lots"></div></div>
+<div class="card"><h2>เพิ่มทองที่ซื้อ</h2>
+<form id="addF"><div class="grid">
+<label>วันที่ซื้อ<input type="date" id="aD" required></label>
+<label>น้ำหนัก (บาททองคำ)<input type="number" id="aW" inputmode="decimal" min="0.01" step="any" value="1" required></label>
+<label>ราคาที่ซื้อ (บาทละ)<input type="number" id="aP" inputmode="decimal" min="1" step="any" required></label>
+<label>ค่าบล็อก/ค่าธรรมเนียมรวม<input type="number" id="aF" inputmode="decimal" min="0" step="any" value="0"></label>
+<label>อยากได้กำไร (บาท) ไม่ใส่ก็ได้<input type="number" id="aG" inputmode="decimal" min="0" step="any"></label>
+</div><div class="row"><button class="pri">บันทึก</button><span class="mute" id="aSt" role="status"></span></div></form></div>
+<div class="card" id="soldC"><h2>ขายไปแล้ว</h2><p id="soldS"></p><div class="scroll"><table><thead><tr><th>วันที่ขาย</th><th>น้ำหนัก</th><th>ซื้อ → ขาย</th><th>กำไร/ขาดทุน</th></tr></thead><tbody id="sold"></tbody></table></div></div>
+<div class="card"><h2>สำรองข้อมูล</h2><p class="mute">รายการทองเก็บอยู่ในเครื่องนี้เท่านั้น ถ้าลบแอปหรือย้ายเครื่อง ให้คัดลอกข้อความนี้เก็บไว้ แล้วนำมาวางเพื่อกู้คืน</p><textarea id="bk" rows="3" aria-label="ข้อความสำรอง"></textarea><div class="row"><button id="bkOut">สร้างข้อความสำรอง</button><button id="bkIn">กู้คืนจากข้อความ</button><span class="mute" id="bkS" role="status"></span></div></div>
+</section>
+
+<section data-tab="stats">
+<div class="card"><h2>ถ้าซื้อขายตามสูตรนี้ในอดีต</h2>
+<p class="mute">ซื้อที่ราคาร้านขายออก ขายคืนที่ราคาร้านรับซื้อ หักส่วนต่างปัจจุบันและคิดค่าเงินบาทตามช่วงเวลาจริงแล้ว ไม่รวมค่าบล็อก</p>
+<div class="scroll"><table><thead><tr><th>กราฟ</th><th>ซื้อขาย</th><th>กำไร</th><th>เฉลี่ย/ครั้ง</th><th>เงินโตรวม</th><th>ซื้อแล้วถือเฉย ๆ</th></tr></thead><tbody id="st"><tr><td colspan="6" class="mute">กำลังทดสอบ…</td></tr></tbody></table></div>
+<div id="stN"></div></div>
+<div class="card"><h2>รายการซื้อขายย้อนหลัง</h2><p class="mute" id="trT"></p><div class="scroll"><table><thead><tr><th>ซื้อ</th><th>ขาย</th><th>ผลหลังหักส่วนต่าง</th></tr></thead><tbody id="tr"></tbody></table></div></div>
+<div class="card"><h2>สูตรคิดอย่างไร</h2>
+<p>ซื้อเมื่อแท่งปิดเหนือเส้น EMA50 และ EMA100 แรงส่ง MACD เป็นบวก และ RSI ยังไม่ร้อนเกินไป เป็นสูตรเดียวกับแอปทองสด แต่ใช้เฉพาะฝั่งซื้อ</p>
+<p>ขายทำกำไรที่ 2.25 เท่าของระยะแกว่งเฉลี่ย (ATR) และขายตัดขาดทุนที่ 1.5 เท่า สัญญาณซื้อยืนยันเมื่อแท่งปิดแล้วเท่านั้น จึงไม่กระพริบระหว่างวัน</p>
+<p class="mute">ผลในอดีตไม่รับประกันอนาคต และแอปนี้ไม่ใช่คำแนะนำการลงทุน</p></div>
+</section>
+
+<section data-tab="alert">
+<div class="card"><h2>แจ้งเตือนราคา</h2><p class="mute">ทำงานขณะเปิดแอปไว้เท่านั้น ถ้าปิดแอปจะไม่เตือน แอปยังเตือนเองเมื่อมีสัญญาณซื้อหรือขายใหม่ เมื่อสมาคมฯ ปรับราคา และเมื่อทองของคุณถึงกำไรที่ตั้งไว้</p>
+<div class="grid"><label>ร้านขายออกลงถึง (อยากซื้อ)<input type="number" id="alS" inputmode="decimal"></label><label>ร้านรับซื้อขึ้นถึง (อยากขาย)<input type="number" id="alB" inputmode="decimal"></label></div>
+<div class="row"><button class="pri" id="alSave">บันทึก</button><button id="perm">อนุญาตการแจ้งเตือน</button><span class="mute" id="alT" role="status"></span></div><ol id="log"></ol></div>
+<div class="card" id="inst"><h2>ติดตั้งแอป</h2><p class="mute">กดปุ่มด้านล่าง หรือเมนู ⋮ ของ Chrome แล้วเลือก “ติดตั้งแอป / เพิ่มลงในหน้าจอหลัก”</p><div class="row"><button class="pri" id="instB" hidden>ติดตั้งลงมือถือ</button><a class="btn" href="https://github.com/somboonwangma-svg/gold-live/releases/download/apk-bar/gold-bar.apk">ดาวน์โหลดไฟล์ APK</a></div></div>
+<div class="card mute"><b>เวอร์ชัน: <span id="ver">เว็บ (อัปเดตอัตโนมัติ)</span></b><br>ราคาทองแท่งตามประกาศสมาคมค้าทองคำ (goldtraders.or.th) บอทตรวจเป็นระยะ จึงอาจช้ากว่าประกาศจริง · ราคาทองโลกจาก <a href="https://xaus.com/api" target="_blank" rel="noopener">xaus.com</a> · แอปนี้ไม่ส่งคำสั่งซื้อขายจริง และไม่ใช่คำแนะนำการลงทุน</div>
+</section>
+</div></main>
+<nav id="nav"><button data-t="chart">กราฟ</button><button data-t="calc">คำนวณ</button><button data-t="mine">ทองของฉัน</button><button data-t="stats">สถิติ</button><button data-t="alert">แจ้งเตือน</button></nav>
+<script src="core.js"></script>
+<script>
+{
+const API='https://xaus.com/api/v1/',RAW='https://raw.githubusercontent.com/somboonwangma-svg/gold-live/main/data/',B=window.Bar;
+const TF={'1d':{n:'รายวัน',q:'range=2y&interval=1d'},'1wk':{n:'รายสัปดาห์',q:'range=10y&interval=1wk'},'1h':{n:'1 ชั่วโมง',q:'range=3mo&interval=60m'}};
+const $=i=>document.getElementById(i),now=()=>Math.floor(Date.now()/1000);
+// this origin is shared with the spot app, so every key is prefixed
+const ls={get(k){try{return JSON.parse(localStorage.getItem('bar.'+k))}catch(e){return null}},set(k,v){try{localStorage.setItem('bar.'+k,JSON.stringify(v))}catch(e){}}};
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const num=(n,d=0)=>n==null||!isFinite(n)?'–':Number(n).toLocaleString('th-TH',{minimumFractionDigits:0,maximumFractionDigits:d});
+const baht=n=>n==null||!isFinite(n)?'–':'฿'+num(n),sign=(n,f)=>(n>0?'+':n<0?'-':'')+f(Math.abs(n)),sb=n=>sign(Math.round(n),baht),sp=(x,d=1)=>sign(+(x*100).toFixed(d),v=>num(v,d))+'%',cl=n=>n>0?'u':n<0?'d':'';
+const day=t=>new Date(t*1000).toLocaleDateString('th-TH',{day:'numeric',month:'short',year:'2-digit',timeZone:'Asia/Bangkok'}),dtm=t=>new Date(t*1000).toLocaleString('th-TH',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',timeZone:'Asia/Bangkok'});
+const fig=(k,v,s='',c='')=>`<div><small>${k}</small><b class="${c}">${v}</b>${s?`<small>${s}</small>`:''}</div>`;
+
+let th=null,seen=null,hist=[],spot=null,fxLive=null,baseSpot=null,fxT=[],tf=TF[ls.get('tf')]?ls.get('tf'):'1d',viewT=null,VW=null;
+const raw={},S={};   // candles as loaded, and what the formula says about them
+
+/* ---------- prices ---------- */
+const spread=()=>th?th.barSell-th.barBuy:200,spreadPct=()=>th?spread()/th.barSell:200/58800;
+// what the association's price would be now, from how far world gold has moved since the last announcement
+const live=()=>th&&spot&&baseSpot?B.r50(th.barSell*spot/baseSpot):null;
+const fxOf=()=>{const n=now(),memo=new Map();return t=>{if(!memo.has(t))memo.set(t,B.fxAt(fxT,t,fxLive,n)||34);return memo.get(t)}};
+const perUsd=()=>{const l=live()||th?.barSell;return l&&spot?l/spot:spot&&fxLive?fxLive*B.PARITY:null};
+const asSell=u=>{const k=perUsd();return k?B.r50(u*k):null},asBuy=u=>{const v=asSell(u);return v==null?null:v-spread()};
+
+async function get(u){const c=new AbortController(),t=setTimeout(()=>c.abort(),15000);try{const r=await fetch(u,{cache:'no-store',signal:c.signal});if(!r.ok)throw new Error(r.status);return await r.json()}finally{clearTimeout(t)}}
+async function loadTh(){
+  try{const d=await get(RAW+'gold-th.json?'+Date.now());if(!(d.barSell>0&&d.barBuy>0))return;
+    const old=th;th=d;if(old&&old.barSell!==d.barSell)notify('สมาคมฯ ปรับราคา',`ขายออก ${baht(d.barSell)} (${sb(d.barSell-old.barSell)}) รับซื้อ ${baht(d.barBuy)}`);
+    if(seen!==d.changedAt){seen=d.changedAt;baseSpot=null;loadBase();try{hist=await get(RAW+'gold-th-history.json?'+Date.now())}catch(e){}showRounds()}
+    ls.set('th',d);showAll()}catch(e){}
+}
+async function loadBase(){ // world price at the minute of the announcement
+  const at=B.parseAnnounced(th.announced)||Date.parse(th.changedAt)/1000,id=th.changedAt;
+  try{const d=await get(API+'chart?symbol=xau&range=5d&interval=5m'),p=(d.points||[]).filter(p=>p&&isFinite(p.c)&&p.t<=at).pop();
+    if(p&&at-p.t<4*86400&&th.changedAt===id){baseSpot=+p.c;showAll()}}catch(e){}
+}
+async function loadSpot(){
+  try{const d=await get(API+'spot'),p=+(d.xau?.price??d.spot_usd_oz);if(!(p>0))throw 0;spot=p;
+    $('dot').className='live';$('dotT').textContent=d.stale?'ตลาดปิด':'ทองโลก $'+num(p,1);solveAll();showAll()}
+  catch(e){$('dot').className='';$('dotT').textContent='ราคาทองโลกขาดการเชื่อมต่อ'}
+}
+async function loadFx(){try{const d=await get(API+'spot?currency=THB'),v=+d.xau?.price;if(v>0&&spot){const f=v/spot;if(f>20&&f<60){fxLive=f;solveAll();showAll()}}}catch(e){}}
+async function loadBars(k){
+  let r=null;
+  try{r=(await get(API+`chart?symbol=xau&${TF[k].q}`)).points.map(p=>({t:p.t,o:+p.o,h:+p.h,l:+p.l,c:+p.c}))}catch(e){}
+  if(!r||r.length<120){if(raw[k])return;try{r=(await get(RAW+`candles/${k}.json`)).map(([t,o,h,l,c])=>({t,o,h,l,c}))}catch(e){return}}
+  raw[k]=B.cleanBars(r,k);solve(k);showAll();
+}
+function solve(k){
+  if(!raw[k]?.length)return;const n=now(),bars=B.withSpot(raw[k],k,n,spot),sim=B.simulate(bars,B.lastClosed(bars,k,n)),st=B.status(sim,bars),fx=fxOf();
+  S[k]={bars,sim,st,fx,sum:B.summarize(sim,bars,spreadPct(),fx)};
+  if(k==='1h'||!spot)return;const o=st.open||st.last,id=st.act+(o?o.t:''),was=ls.get('act.'+k);
+  if(was!==id){ls.set('act.'+k,id);if(was&&st.act==='buy')notify(`สัญญาณซื้อ กราฟ${TF[k].n}`,`ร้านขายออกประมาณ ${baht(asSell(o.e))} · ขายทำกำไรเมื่อรับซื้อถึง ${baht(asBuy(o.tp))} · ตัดขาดทุนที่ ${baht(asBuy(o.sl))}`);
+    if(was&&st.act==='sell')notify(`สัญญาณขาย กราฟ${TF[k].n}`,o.win?'ราคาถึงเป้ากำไรของสูตรแล้ว':'ราคาหลุดจุดตัดขาดทุนของสูตรแล้ว')}
+}
+const solveAll=()=>Object.keys(raw).forEach(solve);
+
+/* ---------- header, signal ---------- */
+const ACT={buy:'ซื้อ',hold:'ถือ',sell:'ขาย',wait:'รอ'};
+function showHead(){
+  if(!th)return;$('pS').textContent=num(th.barSell);$('pB').textContent=num(th.barBuy);
+  const at=B.parseAnnounced(th.announced),old=at&&now()-at>20*3600;
+  $('ann').textContent=`ประกาศสมาคมฯ ${at?dtm(at)+' น.':''}${th.round?` ครั้งที่ ${th.round}`:''}${old?' (ยังไม่มีประกาศใหม่)':''} · ส่วนต่าง ${baht(spread())}`;
+  const l=live();$('next').innerHTML=l==null?'':l===th.barSell?'ทองโลกยังนิ่ง ราคาประกาศถัดไปน่าจะใกล้เดิม':`ทองโลก${l>th.barSell?'ขึ้น':'ลง'}แล้ว ถ้าประกาศตอนนี้ ขายออกน่าจะราว <b>${baht(l)}</b> (${sb(l-th.barSell)})`;
+}
+function showCall(){
+  document.querySelectorAll('#tfs button').forEach(b=>{const k=b.dataset.k;b.classList.toggle('on',k===tf);b.setAttribute('aria-pressed',k===tf);if(k!=='1h')b.lastElementChild.textContent=S[k]?ACT[S[k].st.act]:'…'});
+  const s=S[tf],A=$('act');$('plan').innerHTML=$('chk').innerHTML='';
+  if(!s){A.className='a-wait';A.textContent='กำลังอ่านกราฟ…';$('say').textContent='';return}
+  if(tf==='1h'){A.className='a-wait';A.textContent='ใช้ดูจังหวะเท่านั้น';const z=s.sum;
+    $('say').textContent=`กราฟนี้ไม่ให้สัญญาณซื้อ เพราะราคาแกว่งสั้นเกินไปเมื่อเทียบกับส่วนต่างร้านทอง${z.n?` ถ้าซื้อตามสูตรในช่วง ${day(z.from)} ถึง ${day(z.to)} จะได้กำไร ${z.w} จาก ${z.n} ครั้ง เงินเปลี่ยนไป ${sp(z.growth)}`:''}`;return}
+  const {act,open:o,last,checks,ready}=s.st;A.className='a-'+act;A.textContent=act==='hold'?'ถือ อย่าเพิ่งไล่ซื้อ':act==='wait'?'รอ ยังไม่ซื้อ':ACT[act];
+  if(o){const pay=asSell(o.e),tp=asBuy(o.tp),sl=asBuy(o.sl);
+    $('say').textContent=act==='buy'?`แท่งล่าสุดปิดแล้วครบเงื่อนไขซื้อ (${day(o.t)})`:`สูตรซื้อไว้ตั้งแต่ ${day(o.t)} และยังไม่ถึงจุดขาย ถ้ายังไม่มีทองให้รอสัญญาณรอบใหม่`;
+    $('plan').innerHTML=fig(act==='buy'?'ซื้อเมื่อร้านขายออกราว':'สูตรซื้อที่ราว',baht(pay))+fig('ขายทำกำไรเมื่อร้านรับซื้อถึง',baht(tp),`ได้กำไร ${baht(tp-pay)} ต่อ 1 บาททอง`,'u')+fig('ตัดขาดทุนเมื่อร้านรับซื้อลงถึง',baht(sl),`เสีย ${baht(pay-sl)} ต่อ 1 บาททอง`,'d');return}
+  if(act==='sell'){$('say').textContent=last.win?'ราคาถึงเป้ากำไรของสูตรแล้ว ถ้าซื้อตามรอบนี้ไว้ ขายทำกำไรได้':'ราคาหลุดจุดตัดขาดทุนของสูตรแล้ว ถ้าซื้อตามรอบนี้ไว้ ควรขายออก';
+    const r=B.netReturn(last,spreadPct(),s.fx);$('plan').innerHTML=fig('ซื้อเมื่อ',day(last.t))+fig('ผลของรอบนี้หลังหักส่วนต่าง',sp(r),'',cl(r));return}
+  $('say').textContent=ready?'เงื่อนไขครบ แต่รอบก่อนเพิ่งจบ สูตรจะรอให้สัญญาณเริ่มรอบใหม่ก่อน':`ผ่านแล้ว ${checks.filter(c=>c.ok).length} จาก ${checks.length} ข้อ สูตรจะซื้อเมื่อครบทุกข้อตอนแท่ง${tf==='1d'?'วัน':'สัปดาห์'}ปิด`;
+  const T={trend:v=>`แนวโน้มใหญ่เป็นขาขึ้น (ขายออกเหนือ ${baht(asSell(v))})`,mid:v=>`แนวโน้มกลางเป็นขาขึ้น (ขายออกเหนือ ${baht(asSell(v))})`,macd:()=>'แรงส่งของราคาเป็นบวก (MACD)',rsi:v=>`แรงซื้อพอดี ไม่อ่อนและไม่ร้อนเกิน (RSI ตอนนี้ ${num(v)} ควรอยู่ 50–70)`};
+  $('chk').innerHTML=(checks||[]).map(c=>`<li><b class="${c.ok?'u':'d'}" aria-label="${c.ok?'ผ่าน':'ยังไม่ผ่าน'}">${c.ok?'✓':'✗'}</b><span>${T[c.k](c.v)}</span></li>`).join('');
+}
+function showRounds(){
+  const h=hist.slice(-13);$('rounds').innerHTML=h.length>1?h.slice(1).map((x,i)=>{const d=x.barSell-h[i].barSell;return`<tr><td>${dtm(Date.parse(x.changedAt)/1000)}</td><td>${num(x.barSell)}</td><td>${num(x.barBuy)}</td><td class="${cl(d)}">${d?sign(d,num):'0'}</td></tr>`}).reverse().join(''):'<tr><td colspan="4" class="mute">ยังโหลดไม่ได้</td></tr>';
+}
+
+/* ---------- chart, in baht at the shop's selling price ---------- */
+function draw(){
+  const s=S[tf],svg=$('chart');if(!s||svg.clientWidth<50){if(!s)svg.innerHTML='<text x="10" y="40" fill="currentColor" font-size="15">กำลังโหลดกราฟ…</text>';return}
+  const {bars,sim}=s,k0=perUsd(),fl=s.fx(bars.at(-1).t),F=t=>k0?k0*s.fx(t)/fl:s.fx(t)*B.PARITY;
+  const W=svg.clientWidth,H=330,R=56,L=2,top=10,bot=300,n=bars.length,show=Math.min(n,Math.max(30,Math.floor((W-L-R)/6)));
+  let en=n;if(viewT!=null){while(en>show&&bars[en-1].t>viewT)en--;if(en===n)viewT=null}const st=en-show,step=(W-L-R)/show,X=i=>L+(i-st+.5)*step;
+  const f=bars.map(b=>F(b.t)),TR=tf==='1h'?[]:[...sim.trades,...(sim.open?[sim.open]:[])].filter(t=>t.i<en&&(t.xi??n)>=st);
+  const v=[];for(let i=st;i<en;i++){v.push(bars[i].h*f[i],bars[i].l*f[i]);for(const e of [sim.A.e50[i],sim.A.e100[i]])if(e!=null)v.push(e*f[i])}for(const t of TR)v.push(t.tp*F(t.t),t.sl*F(t.t));
+  let lo=Math.min(...v),hi=Math.max(...v);const pad=(hi-lo)*.06||1;lo-=pad;hi+=pad;const Y=u=>bot-(u-lo)/(hi-lo)*(bot-top);
+  let g='';const q=[50,100,250,500,1000,2500,5000,10000,20000].find(q=>(hi-lo)/q<=6)||50000;
+  for(let u=Math.ceil(lo/q)*q;u<hi;u+=q)g+=`<line x1="${L}" x2="${W-R}" y1="${Y(u)}" y2="${Y(u)}" stroke="var(--line)"/><text x="${W-R+5}" y="${Y(u)+4}" font-size="12" fill="var(--mute)">${num(u)}</text>`;
+  for(const t of TR){const x1=X(Math.max(t.i,st)),x2=t.xi==null||t.xi>=en?W-R:X(t.xi),c=F(t.t),e=Y(t.e*c),a=Y(t.tp*c),z=Y(t.sl*c),w=Math.max(1,x2-x1);
+    g+=`<rect x="${x1}" y="${a}" width="${w}" height="${e-a}" fill="var(--up)" opacity=".13"/><rect x="${x1}" y="${e}" width="${w}" height="${z-e}" fill="var(--dn)" opacity=".13"/><path d="M${x1} ${a}H${x2}" stroke="var(--up)" stroke-dasharray="4 3"/><path d="M${x1} ${z}H${x2}" stroke="var(--dn)" stroke-dasharray="4 3"/><path d="M${x1} ${e}H${x2}" stroke="var(--gold)" stroke-width="1.5"/>`}
+  const bw=Math.max(1,step*.65);for(let i=st;i<en;i++){const b=bars[i],c=f[i],col=b.c>=b.o?'var(--up)':'var(--dn)';g+=`<line x1="${X(i)}" x2="${X(i)}" y1="${Y(b.h*c)}" y2="${Y(b.l*c)}" stroke="${col}"/><rect x="${X(i)-bw/2}" y="${Y(Math.max(b.o,b.c)*c)}" width="${bw}" height="${Math.max(1,Math.abs(Y(b.o*c)-Y(b.c*c)))}" fill="${col}"/>`}
+  for(const [e,col] of [[sim.A.e50,'var(--blue)'],[sim.A.e100,'var(--gold)']]){let d='';for(let i=st;i<en;i++)if(e[i]!=null)d+=(d?'L':'M')+X(i).toFixed(1)+' '+Y(e[i]*f[i]).toFixed(1);if(d)g+=`<path d="${d}" fill="none" stroke="${col}" stroke-width="1.6"/>`}
+  const cx=x=>Math.min(Math.max(x,L+22),W-R-22);
+  for(const t of TR){if(t.i>=st){const y=Y(bars[t.i].l*f[t.i])+5;g+=`<path d="M${X(t.i)} ${y}l-5 9h10z" fill="var(--up)"/><text x="${cx(X(t.i))}" y="${Math.min(y+22,H-22)}" font-size="12" font-weight="700" text-anchor="middle" class="hl" fill="var(--up)">ซื้อ</text>`}
+    if(t.xi!=null&&t.xi<en){const y=Y(t.x*F(t.t)),col=t.win?'var(--up)':'var(--dn)';g+=`<circle cx="${X(t.xi)}" cy="${y}" r="4" fill="${col}"/><text x="${cx(X(t.xi))}" y="${t.win?Math.max(y-8,12):y+17}" font-size="12" font-weight="700" text-anchor="middle" class="hl" fill="${col}">${t.win?'ขายกำไร':'ตัดขาดทุน'}</text>`}}
+  const tl=t=>tf==='1h'?dtm(t):tf==='1d'?new Date(t*1000).toLocaleDateString('th-TH',{day:'numeric',month:'short'}):new Date(t*1000).toLocaleDateString('th-TH',{month:'short',year:'2-digit'});
+  [[st,'start',L],[Math.floor((st+en)/2),'middle',(W-R)/2],[en-1,'end',W-R]].forEach(([i,a,x])=>g+=`<text x="${x}" y="${H-6}" font-size="12" text-anchor="${a}" fill="var(--mute)">${tl(bars[i].t)}</text>`);
+  if(en===n){const y=Y(bars[n-1].c*f[n-1]);g+=`<rect x="${W-R+1}" y="${y-10}" width="${R-1}" height="20" rx="4" fill="var(--red)"/><text x="${W-R+5}" y="${y+4}" font-size="12" font-weight="700" fill="#fff3dc">${num(B.r50(bars[n-1].c*f[n-1]))}</text>`}
+  svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.innerHTML=g+`<line id="cross" y1="${top}" y2="${bot}" stroke="var(--mute)" visibility="hidden"/>`;
+  VW={bars,f,st,en,show,step,X,L,W,n};$('toNow').hidden=en===n;$('histT').textContent=en<n?`ดูย้อนหลังถึง ${day(bars[en-1].t)}`:'ลากกราฟไปทางขวาเพื่อดูย้อนหลัง';
+}
+{const svg=$('chart');let g=null;
+  const tip=e=>{if(!VW)return;const r=svg.getBoundingClientRect(),i=Math.max(VW.st,Math.min(VW.en-1,Math.floor(VW.st+(e.clientX-r.left-VW.L)/VW.step))),b=VW.bars[i],k=VW.f[i],c=$('cross');c.setAttribute('x1',VW.X(i));c.setAttribute('x2',VW.X(i));c.setAttribute('visibility','visible');$('tip').textContent=`${tf==='1h'?dtm(b.t):day(b.t)} · เปิด ${num(b.o*k)} สูง ${num(b.h*k)} ต่ำ ${num(b.l*k)} ปิด ${num(b.c*k)} · ทองโลก $${num(b.c,1)}`};
+  svg.addEventListener('pointerdown',e=>{if(!VW||!e.isPrimary||e.button)return;svg.setPointerCapture(e.pointerId);g={x:e.clientX,en:VW.en,on:false};tip(e)});
+  svg.addEventListener('pointermove',e=>{if(!e.isPrimary)return;if(!g){if(e.pointerType==='mouse')tip(e);return}const dx=e.clientX-g.x;if(!g.on&&Math.abs(dx)<8)return;g.on=true;
+    const en=Math.max(VW.show,Math.min(VW.n,Math.round(g.en-dx/VW.step)));if(en!==VW.en){viewT=en>=VW.n?null:VW.bars[en-1].t;draw()}});
+  for(const t of['pointerup','pointercancel'])svg.addEventListener(t,()=>g=null);
+  $('toNow').onclick=()=>{viewT=null;draw()};new ResizeObserver(draw).observe(svg)}
+
+/* ---------- calculator ---------- */
+const C=['cMoney','cStep','cPrice','cFee','cGoal'],cSaved=ls.get('calc')||{};let plan=null;
+C.forEach(i=>{if(cSaved[i])$(i).value=cSaved[i];$(i).addEventListener('input',()=>{ls.set('calc',Object.fromEntries(C.filter(k=>k!=='cPrice').map(k=>[k,$(k).value])));calc()})});
+function calc(){
+  if(!th){$('cRes').innerHTML='<p class="mute">รอราคาประกาศ…</p>';return}
+  $('cPrice').placeholder=num(th.barSell);const pos=i=>Math.max(0,+$(i).value||0),sell=pos('cPrice')||th.barSell,fee=pos('cFee'),goal=pos('cGoal'),step=+$('cStep').value,b=B.budget({money:pos('cMoney'),sell,buy:th.barBuy,step,feePer:fee});
+  plan=b.w?{w:b.w,price:sell,fee:b.w*fee,goal}:null;$('cSave').disabled=!plan;
+  if(!plan){$('cRes').innerHTML=`<p>งบยังไม่พอ ต้องมีอย่างน้อย ${baht(step*(sell+fee))}</p>`;$('cTbl').innerHTML='';$('cNote').textContent='';return}
+  const need=b.even-th.barBuy,gp=Math.ceil(B.goalPrice(plan,goal)),nx=x=>x>0?`รับซื้อต้องขึ้นอีก ${baht(Math.ceil(x))} (${sp(x/th.barBuy)})`:'ถึงแล้ว';
+  $('cRes').innerHTML=fig('ซื้อได้',num(b.w,2)+' บาททอง',num(b.grams,2)+' กรัม')+fig('จ่ายจริง',baht(b.cost),'เหลือเงิน '+baht(b.left))+fig('ถ้าขายคืนทันที',sb(-b.gap),'ได้คืน '+baht(b.back),cl(-b.gap))+fig('คุ้มทุนเมื่อร้านรับซื้อ',baht(b.even),nx(need))+(goal?fig(`กำไร ${baht(goal)} เมื่อร้านรับซื้อ`,baht(gp),nx(gp-th.barBuy),'u'):'');
+  $('cNote').textContent=`สำหรับทอง ${num(b.w,2)} บาท ซื้อที่บาทละ ${baht(sell)} รวมค่าบล็อกแล้ว`;
+  $('cTbl').innerHTML=[2000,1000,500,0,-500,-1000,-2000].map(d=>{const p=B.lot(plan,th.barBuy+d).pl;return`<tr><td>${d?sb(d):'เท่าเดิม'}</td><td>${num(th.barBuy+d)}</td><td class="${cl(p)}">${sb(p)}</td></tr>`}).join('');
+}
+$('cSave').onclick=()=>{if(!plan)return;$('aW').value=plan.w;$('aP').value=plan.price;$('aF').value=plan.fee;$('aG').value=plan.goal||'';go('mine');$('addF').scrollIntoView({block:'center'});$('aSt').textContent='ตรวจตัวเลขแล้วกดบันทึก'};
+
+/* ---------- my gold ---------- */
+const okLot=l=>l&&l.w>0&&l.price>0&&l.fee>=0&&isFinite(l.w*l.price+l.fee);
+let mine=(ls.get('lots')||[]).filter(okLot),sold=(ls.get('sold')||[]).filter(l=>okLot(l)&&l.out>=0),selling=null,del=null;
+const today=()=>new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Bangkok'}),dTh=d=>{const t=Date.parse(d+'T12:00:00+07:00');return isFinite(t)?day(t/1000):'–'};
+const save=()=>{ls.set('lots',mine);ls.set('sold',sold);showMine(true)};
+$('aD').value=$('aD').max=today();
+$('addF').onsubmit=e=>{e.preventDefault();const l={id:Date.now(),d:$('aD').value,w:+$('aW').value,price:+$('aP').value,fee:+$('aF').value||0,goal:+$('aG').value||0};if(!okLot(l)){$('aSt').textContent='ตรวจน้ำหนักและราคาอีกครั้ง';return}mine.push(l);save();$('aP').value=$('aG').value='';$('aF').value=0;$('aSt').textContent='บันทึกแล้ว';$('lots').parentElement.scrollIntoView({block:'start'})};
+function showMine(force){
+  if(!force&&(selling||$('lots').contains(document.activeElement)))return; // do not redraw under the user's finger
+  const p=th?.barBuy;if(th)$('aP').placeholder=num(th.barSell);
+  if(!mine.length){$('mSum').innerHTML='';$('lots').innerHTML='<p>ยังไม่มีรายการ เพิ่มทองที่ซื้อไว้ด้านล่าง แล้วแอปจะบอกกำไรขาดทุนและราคาคุ้มทุนให้ตลอด</p>'}
+  else{const T=mine.reduce((a,l)=>({w:a.w+l.w,c:a.c+l.w*l.price+l.fee}),{w:0,c:0}),pl=p?T.w*p-T.c:null;
+    $('mSum').innerHTML=fig('มีทองรวม',num(T.w,2)+' บาททอง')+fig('ทุนรวม',baht(T.c),`เฉลี่ยบาทละ ${baht(T.c/T.w)}`)+(p?fig('ขายคืนตอนนี้ได้',baht(T.w*p))+fig('กำไร/ขาดทุน',sb(pl),sp(pl/T.c,2),cl(pl)):'');
+    $('lots').innerHTML=mine.map(l=>{const r=p?B.lot(l,p):null,g=l.goal?Math.ceil(B.goalPrice(l,l.goal)):0,need=r?r.even-p:0;
+      return`<div class="lot"><div class="hd"><span>${num(l.w,2)} บาททอง @ ${baht(l.price)}</span>${r?`<span class="${cl(r.pl)}">${sb(r.pl)} (${sign(+r.pct.toFixed(2),v=>num(v,2))}%)</span>`:''}</div>
+<div class="mute">ซื้อ ${dTh(l.d)}${l.fee?` · ค่าบล็อก ${baht(l.fee)}`:''} · คุ้มทุนเมื่อรับซื้อ ${baht(Math.ceil((l.w*l.price+l.fee)/l.w))}${r&&need>0?` (อีก ${baht(Math.ceil(need))})`:''}${g?` · กำไร ${baht(l.goal)} เมื่อรับซื้อ ${baht(g)}${p>=g?' <b class="u">ถึงแล้ว</b>':''}`:''}</div>
+${selling===l.id?`<div class="grid"><label>ขายที่ราคา (บาทละ)<input type="number" inputmode="decimal" id="sP" value="${p||''}"></label></div><div class="row"><button class="pri" data-x="ok" data-id="${+l.id}">ยืนยันว่าขายแล้ว</button><button data-x="no">ยกเลิก</button></div>`:`<div class="row"><button data-x="sell" data-id="${+l.id}">ขายแล้ว</button><button data-x="del" data-id="${+l.id}">${del===l.id?'กดอีกครั้งเพื่อลบ':'ลบ'}</button></div>`}</div>`}).join('')}
+  $('soldC').hidden=!sold.length;const sum=sold.reduce((a,l)=>a+B.lot(l,l.out).pl,0);$('soldS').innerHTML=`รวมกำไร/ขาดทุนที่ขายแล้ว <b class="${cl(sum)}">${sb(sum)}</b>`;
+  $('sold').innerHTML=sold.slice().reverse().map(l=>{const r=B.lot(l,l.out).pl;return`<tr><td>${dTh(l.xd)}</td><td>${num(l.w,2)}</td><td>${num(l.price)} → ${num(l.out)}</td><td class="${cl(r)}">${sb(r)}</td></tr>`}).join('');
+}
+$('lots').onclick=e=>{const b=e.target.closest('button');if(!b)return;const id=+b.dataset.id,x=b.dataset.x,l=mine.find(l=>l.id===id);
+  if(x==='sell'){selling=id;del=null}else if(x==='no')selling=null;
+  else if(x==='ok'){const v=+$('sP').value;if(!(v>0)||!l)return;sold.push({...l,out:v,xd:today()});mine=mine.filter(q=>q!==l);selling=null;save();return}
+  else if(x==='del'){if(del===id){mine=mine.filter(q=>q!==l);del=null;save();return}del=id}
+  showMine(true)};
+$('bkOut').onclick=async()=>{const t=JSON.stringify({app:'gold-bar',lots:mine,sold});$('bk').value=t;try{await navigator.clipboard.writeText(t);$('bkS').textContent='คัดลอกแล้ว'}catch(e){$('bk').select();$('bkS').textContent='กดค้างที่ข้อความเพื่อคัดลอก'}};
+$('bkIn').onclick=()=>{try{const d=JSON.parse($('bk').value),cp=(l,i)=>({id:+l.id||Date.now()+i,d:String(l.d),w:+l.w,price:+l.price,fee:+l.fee||0,goal:+l.goal||0});if(d.app!=='gold-bar')throw 0;
+  const a=d.lots.map(cp).filter(okLot),z=d.sold.map((l,i)=>({...cp(l,i),out:+l.out,xd:String(l.xd)})).filter(l=>okLot(l)&&l.out>=0),has=new Set([...mine,...sold].map(l=>l.id)),A=a.filter(l=>!has.has(l.id)),Z=z.filter(l=>!has.has(l.id));mine.push(...A);sold.push(...Z);save();$('bkS').textContent=`เพิ่มกลับมา ${A.length+Z.length} รายการ`}catch(e){$('bkS').textContent='ข้อความไม่ถูกต้อง ไม่มีอะไรเปลี่ยน'}};
+
+/* ---------- history of the formula ---------- */
+function showStats(){
+  const ks=['1d','1wk','1h'].filter(k=>S[k]);if(!ks.length)return;
+  $('st').innerHTML=ks.map(k=>{const z=S[k].sum;return`<tr><td>${TF[k].n}${k==='1h'?'<br><small class="d">ไม่ใช้</small>':''}</td><td>${z.n}</td><td>${z.n?`${z.w} (${num(z.w/z.n*100)}%)`:'–'}</td><td class="${cl(z.avg)}">${sp(z.avg)}</td><td class="${cl(z.growth)}">${sp(z.growth,0)}</td><td class="${cl(z.hold)}">${sp(z.hold,0)}</td></tr>`}).join('');
+  const w=S['1wk']?.sum,d=S['1d']?.sum;let h='';
+  if(w)h+=`<p class="warn">กราฟรายสัปดาห์ตั้งแต่ ${day(w.from)}: ${w.hold>w.growth?`ซื้อแล้วถือเฉย ๆ ได้มากกว่าทำตามสูตร (${sp(w.hold,0)} เทียบกับ ${sp(w.growth,0)}) เพราะทองขึ้นมาตลอดช่วงนี้ สูตรจึงเหมาะกับคนที่อยากซื้อขายเป็นรอบ ไม่ใช่วิธีที่ได้มากที่สุด`:`ทำตามสูตรได้มากกว่าถือเฉย ๆ (${sp(w.growth,0)} เทียบกับ ${sp(w.hold,0)})`}</p>`;
+  if(d)h+=`<p class="warn">กราฟรายวันมีให้ทดสอบแค่ ${d.n} ครั้งตั้งแต่ ${day(d.from)} จำนวนน้อย ผลจริงอาจต่างจากนี้มาก</p>`;$('stN').innerHTML=h;
+  const k=tf==='1h'?'1d':tf,s=S[k];if(!s)return;$('trT').textContent=`กราฟ${TF[k].n} ${Math.min(15,s.sum.n)} รอบล่าสุด`;
+  $('tr').innerHTML=s.sim.trades.map((t,i)=>`<tr><td>${day(t.t)}</td><td>${day(t.xt)}</td><td class="${cl(s.sum.net[i])}">${sp(s.sum.net[i])}</td></tr>`).slice(-15).reverse().join('');
+}
+
+/* ---------- alerts ---------- */
+let al=ls.get('alerts')||{};$('alS').value=al.s||'';$('alB').value=al.b||'';
+const LN=()=>window.Capacitor?.Plugins?.LocalNotifications;
+function notify(t,b){const li=document.createElement('li');li.textContent=`${dtm(now())} ${t}: ${b}`;$('log').prepend(li);
+  try{const n=LN();if(n){n.schedule({notifications:[{id:Date.now()%2e9|0,title:t,body:b}]});return}if('Notification'in window&&Notification.permission==='granted')navigator.serviceWorker?.ready.then(r=>r.showNotification(t,{body:b,icon:'icon-192.png',tag:'bar'+t})).catch(()=>{})}catch(e){}}
+function checkAlerts(){if(!th)return;let ch=false;
+  if(al.s&&th.barSell<=al.s){notify('ราคาลงถึงจุดที่อยากซื้อ',`ร้านขายออก ${baht(th.barSell)}`);al.s=0;$('alS').value='';ch=true}
+  if(al.b&&th.barBuy>=al.b){notify('ราคาขึ้นถึงจุดที่อยากขาย',`ร้านรับซื้อ ${baht(th.barBuy)}`);al.b=0;$('alB').value='';ch=true}
+  if(ch)ls.set('alerts',al);
+  let m=false;for(const l of mine)if(l.goal&&!l.told&&th.barBuy>=B.goalPrice(l,l.goal)){l.told=1;m=true;notify('ทองของคุณถึงกำไรที่ตั้งไว้',`${num(l.w,2)} บาททอง ขายคืนตอนนี้กำไร ${sb(B.lot(l,th.barBuy).pl)}`)}if(m)ls.set('lots',mine)}
+$('alSave').onclick=()=>{al={s:+$('alS').value||0,b:+$('alB').value||0};ls.set('alerts',al);$('alT').textContent='บันทึกแล้ว';checkAlerts()};
+$('perm').onclick=async()=>{let ok=false;try{const n=LN();ok=n?(await n.requestPermissions()).display==='granted':await Notification.requestPermission()==='granted'}catch(e){}$('alT').textContent=ok?'เปิดการแจ้งเตือนแล้ว':'ยังไม่ได้รับอนุญาต'};
+
+/* ---------- shell ---------- */
+const TABS=['chart','calc','mine','stats','alert'];
+function show(){let t=location.hash.slice(1);if(!TABS.includes(t))t='chart';document.querySelectorAll('[data-tab]').forEach(e=>e.classList.toggle('hid',e.dataset.tab!==t));document.querySelectorAll('#nav button').forEach(b=>{const on=b.dataset.t===t;b.classList.toggle('on',on);on?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current')});if(t==='chart')draw();if(t==='stats')showStats()}
+function go(t){if(location.hash!=='#'+t)history.pushState(null,'','#'+t);show();scrollTo(0,0)}
+document.querySelectorAll('#nav button').forEach(b=>b.onclick=()=>go(b.dataset.t));addEventListener('popstate',show);
+document.querySelectorAll('#tfs button').forEach(b=>b.onclick=()=>{tf=b.dataset.k;viewT=null;ls.set('tf',tf);showCall();draw();showStats()});
+function showAll(){showHead();showCall();draw();calc();showMine();showStats();checkAlerts()}
+let dip=null;addEventListener('beforeinstallprompt',e=>{e.preventDefault();dip=e;$('instB').hidden=false});$('instB').onclick=async()=>{if(!dip)return;dip.prompt();await dip.userChoice;dip=null;$('instB').hidden=true};
+{const V='__APPVER__';if(!V.startsWith('__'))$('ver').textContent='v'+V+' (แอป Android)'}
+if(window.Capacitor)$('inst').hidden=true;else if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+th=ls.get('th');show();showAll();
+(async()=>{try{fxT=await (await fetch('fx.json')).json()}catch(e){}loadTh();await loadSpot();loadFx();await Promise.all(Object.keys(TF).map(loadBars))})();
+const every=(f,s)=>setInterval(()=>{if(!document.hidden)f()},s*1000);
+every(loadSpot,10);every(loadTh,60);every(loadFx,300);every(()=>Object.keys(TF).forEach(loadBars),600);every(()=>{if(th&&!baseSpot)loadBase()},120);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){loadTh();loadSpot()}});
+}
+</script>
+</body>
+</html>

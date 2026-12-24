@@ -1,0 +1,74 @@
+name: Build gold bar APK
+on:
+  push:
+    branches: [main]
+    paths: ["bar/**", ".github/workflows/apk-bar.yml"]
+  pull_request:  # builds and tests only, publishes nothing
+    paths: ["bar/**", "tests/**", ".github/workflows/apk-bar.yml"]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: apk-bar-${{ github.ref }}
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - run: node tests/bar_core.test.js
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - name: Version
+        run: echo "VER=1.${{ github.run_number }}" >> $GITHUB_ENV
+      - name: Create Capacitor project
+        run: |
+          mkdir -p app/www && cd app
+          npm init -y >/dev/null
+          npm i @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 @capacitor/local-notifications@6
+          cp ../bar/index.html ../bar/core.js ../bar/fx.json ../bar/manifest.json ../bar/icon-192.png ../bar/icon-512.png www/
+          sed -i "s/__APPVER__/$VER/" www/index.html
+          echo '{"appId":"com.goldlive.thongtaeng","appName":"ทองแท่ง","webDir":"www","android":{"allowMixedContent":false}}' > capacitor.config.json
+          npx cap add android
+          npx cap sync android
+          sed -i -E "s/versionCode [0-9]+/versionCode ${{ github.run_number }}/; s/versionName \"[^\"]+\"/versionName \"$VER\"/" android/app/build.gradle
+          grep -E "versionCode|versionName" android/app/build.gradle
+          cp -r ../bar/apk-res/. android/app/src/main/res/
+      - name: Build APK
+        run: |
+          cd app/android
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon -q
+          cp app/build/outputs/apk/debug/app-debug.apk ../../gold-bar.apk
+      - name: Sign with the fixed release key
+        env:
+          KS: ${{ secrets.APK_KEYSTORE_B64 }}
+        run: |
+          if [ -z "$KS" ]; then echo "::warning::APK_KEYSTORE_B64 secret missing - APK stays debug-signed"; else
+            echo "$KS" | base64 -d > /tmp/release.p12
+            BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
+            $BT/zipalign -f -p 4 gold-bar.apk aligned.apk
+            $BT/apksigner sign --ks /tmp/release.p12 --ks-pass pass:goldlive --key-pass pass:goldlive --ks-key-alias gold --out gold-bar.apk aligned.apk
+            $BT/apksigner verify --print-certs gold-bar.apk | head -3
+            rm -f /tmp/release.p12 aligned.apk
+          fi
+          cp gold-bar.apk gold-bar-v$VER.apk
+      - name: Publish versioned release
+        if: github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: bar-v${{ env.VER }}
+          name: ทองแท่ง v${{ env.VER }}
+          body: "แอปซื้อขายทองคำแท่งสำหรับ Android เวอร์ชัน v${{ env.VER }}"
+          files: gold-bar-v${{ env.VER }}.apk
+          make_latest: false
+      - name: Update stable link
+        if: github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: apk-bar
+          name: ทองแท่ง Android APK (ล่าสุด)
+          body: "ไฟล์ล่าสุด: v${{ env.VER }} · ลิงก์นี้ชี้ไปเวอร์ชันใหม่สุดเสมอ"
+          files: gold-bar.apk
+          make_latest: false
