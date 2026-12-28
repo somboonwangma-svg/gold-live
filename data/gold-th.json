@@ -1,11 +1,11 @@
 {
- "barBuy": 57950.0,
- "barSell": 58150.0,
- "ornBuy": 56789.36,
- "ornSell": 58950.0,
- "round": 16,
- "announced": "28/12/2569 เวลา 14:14",
- "changedAt": "2026-12-28T14:40:27+07:00",
+ "barBuy": 58000.0,
+ "barSell": 58200.0,
+ "ornBuy": 56834.84,
+ "ornSell": 59000.0,
+ "round": 20,
+ "announced": "28/12/2569 เวลา 15:11",
+ "changedAt": "2026-12-28T15:48:32+07:00",
  "source": "สมาคมค้าทองคำ goldtraders.or.th",
- "spotTHB": 122259.06
+ "spotTHB": 122490.97
 }
