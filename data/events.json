@@ -1,5 +1,5 @@
 {
-"fetched": 1798847685,
+"fetched": 1798864206,
 "source": "Forex Factory calendar",
 "events": [
 {
@@ -13,6 +13,13 @@
 "title": "FOMC Meeting Minutes",
 "date": "2026-12-30T14:00:00-05:00",
 "impact": "High",
+"forecast": "",
+"previous": ""
+},
+{
+"title": "President Trump Speaks",
+"date": "2027-01-02T09:00:00-05:00",
+"impact": "Medium",
 "forecast": "",
 "previous": ""
 }
