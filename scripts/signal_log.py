@@ -1,12 +1,13 @@
 """Forward-test journal: replays the app's signal formula on the archived candles and keeps
 a frozen log of every signal from START onwards, with its outcome (target / stop / open).
 
-Mirrors index.html: scoreAt + rawAct + EMA100 trend filter + atrPlan (SL 1.5 ATR, TP 2.25 ATR),
+Mirrors index.html: scoreAt + rawAct + EMA100 trend filter + not >2 ATR from EMA20 + atrPlan (SL 1.5 ATR, TP 2.25 ATR),
 and the daily price plan (prev-day high/low breakout, skip counter-trend side, SL 0.5 ADR14, TP 2R).
 Only closed candles are used. Writes data/signal-log.json."""
 import json, os, time
 
 START = int(time.mktime(time.strptime("2026-12-19", "%Y-%m-%d"))) - time.timezone  # UTC midnight
+V3 = 1798329600  # 2026-12-27 00:00 UTC: the >2 ATR extension filter applies to signals from here on
 DIR = "data/candles"
 OUT = "data/signal-log.json"
 IV = {"5m": 300, "15m": 900, "1h": 3600, "1d": 86400}
@@ -67,10 +68,28 @@ def raw_act(A, i):
     return "buy" if sc >= 2.5 and r < 72 else "sell" if sc <= -2.5 and r > 28 else "wait"
 
 
+def not_extended(A, i):
+    """v3 (2026-12-26): skip entries more than 2 ATR away from EMA20 (chasing)."""
+    f, at = A["f"][i], A["atr"][i]
+    return f is None or not at or abs(A["c"][i] - f) < 2 * at
+
+
+def abnormal_gap(t0, t1):
+    """Missing data while the market should be open (>2h, not the weekend close)."""
+    if t1 - t0 <= 7200:
+        return False
+    g = time.gmtime(t0)
+    return not (g.tm_wday == 4 and g.tm_hour >= 20 or g.tm_wday in (5, 6))
+
+
 def signal_trades(bs):
     A, out, prev, op = analyse(bs), [], "wait", None
+    intraday = bs[1][0] - bs[0][0] < 86400 if len(bs) > 1 else True
     for i in range(60, len(bs)):
         t, o, hi, lo, cl = bs[i]
+        if op and intraday and abnormal_gap(bs[i - 1][0], t):
+            op.update(res="void", gap=[bs[i - 1][0], t])  # feed outage: outcome unknown, not counted
+            out.append(op); op = None
         if op:
             buy = op["act"] == "buy"
             sl = lo <= op["sl"] if buy else hi >= op["sl"]
@@ -82,7 +101,7 @@ def signal_trades(bs):
                 out.append(op); op = None
         a = raw_act(A, i)
         if not op and a != prev and a != "wait" and A["t"][i] is not None:
-            if (cl > A["t"][i]) if a == "buy" else (cl < A["t"][i]):
+            if ((cl > A["t"][i]) if a == "buy" else (cl < A["t"][i])) and (t < V3 or not_extended(A, i)):
                 at = A["atr"][i] or cl * .002
                 d = 1 if a == "buy" else -1
                 op = dict(act=a, t=t, e=cl, sl=round(cl - d * 1.5 * at, 2), tp=round(cl + d * 2.25 * at, 2), res="open")
@@ -166,7 +185,7 @@ def main():
         fresh += [{**x, "tf": "plan"} for x in plan_trades(bs) if x["t"] >= START]
     for x in fresh:
         k = (x["tf"], x["t"], x["act"])
-        if k not in keep:
+        if k not in keep or x["res"] == "void":
             keep[k] = x
     trades = sorted(keep.values(), key=lambda x: x["t"])
     summ = {}
@@ -174,6 +193,8 @@ def main():
         s = summ.setdefault(x["tf"], dict(n=0, w=0, l=0, open=0, R=0.0, usd=0.0))
         if x["res"] == "open":
             s["open"] += 1; continue
+        if x["res"] == "void":
+            s["void"] = s.get("void", 0) + 1; continue
         s["n"] += 1; s["w" if x["res"] == "win" else "l"] += 1
         s["R"] = round(s["R"] + x["R"], 2); s["usd"] = round(s["usd"] + x["usd"], 2)
     json.dump(dict(since=START, updated=int(time.time()), summary=summ, trades=trades), open(OUT, "w"),
